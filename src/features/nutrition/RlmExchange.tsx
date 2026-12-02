@@ -8,6 +8,7 @@ import { nutritionState, saveRecipe } from "../../demo/nutrition/service";
 import { readRlmFile, type RlmArchive } from "../../demo/nutrition/rlmImport";
 import { convertImportedDiet, mapRlmArchive, rlmRows } from "../../demo/nutrition/rlmMapping";
 import type { SourceNutrient } from "../../demo/nutrition/model";
+import { WorkspaceBackup } from "./WorkspaceBackup";
 
 const PAGE_SIZE = 20;
 const numberFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
@@ -227,6 +228,7 @@ export function RlmExchange({ onImported, onOpenRecipe, onNotice }: { onImported
   }
 
   return <Panel title="Arquivos do RLM">
+    <WorkspaceBackup onNotice={onNotice} />
     <label className="field">Abrir arquivo do RLM<input type="file" accept=".r3a,.r3f,.r3n,.xml" onChange={(event) => void open(event)} disabled={busy} /></label>
     <p className="field-hint">Alimentos (R3A), fórmulas (R3F), nutrientes (R3N) ou XML DATAPACKET, até 32 MB. Os arquivos são processados neste navegador.</p>
     {busy && <p role="status">Lendo e conferindo a integridade do arquivo…</p>}

@@ -49,3 +49,13 @@ test("falha na cópia não apaga o registro antigo", async () => {
   expect(() => db.read()).toThrow("Limpeza interrompida");
   expect(localStorage.getItem("qualinutri-demo:v1")).toBe(raw);
 });
+
+test("falha ao persistir uma recuperação mantém a memória e o disco anteriores", async () => {
+  const { db } = await import("../../src/demo/store/db");
+  const before = structuredClone(db.read());
+  const raw = localStorage.getItem("qualinutri-demo:v1");
+  vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("quota"); });
+  expect(() => db.write(t => { t.nutrition = buildNutrition(); })).toThrow("Não foi possível salvar");
+  expect(db.read()).toEqual(before);
+  expect(localStorage.getItem("qualinutri-demo:v1")).toBe(raw);
+});

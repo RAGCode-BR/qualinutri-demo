@@ -61,8 +61,11 @@ function save() {
   if (!tables) return;
   try {
     const stored: Stored = { cleaned: cleanWorkspaceEnabled, version: SEED_VERSION, seededOn: isoDate(today()), tables };
-    storage()?.setItem(STORAGE_KEY, JSON.stringify(stored));
-  } catch {
+    const target = storage();
+    if (!target && cleanWorkspaceEnabled) throw new Error("Armazenamento indisponível.");
+    target?.setItem(STORAGE_KEY, JSON.stringify(stored));
+  } catch (error) {
+    if (cleanWorkspaceEnabled) throw new Error("Não foi possível salvar neste navegador. Confira o espaço disponível; os dados anteriores foram mantidos.", { cause: error });
     // Sem armazenamento (navegação privada, cota cheia): a demo segue em memória.
   }
 }
@@ -99,8 +102,14 @@ export const db = {
     return tables;
   },
   write(mutator: (current: DemoTables) => void): void {
-    mutator(db.read());
-    save();
+    const previous = cleanWorkspaceEnabled ? structuredClone(db.read()) : null;
+    try {
+      mutator(db.read());
+      save();
+    } catch (error) {
+      if (previous) tables = previous;
+      throw error;
+    }
     notify();
   },
   subscribe(listener: () => void): () => void {
