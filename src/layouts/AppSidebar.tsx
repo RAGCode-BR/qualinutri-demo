@@ -15,6 +15,13 @@ export type NavGroup = { label: string | null; items: NavItem[] };
 export const navGroups: NavGroup[] = [
   { label: null, items: [{ id: "dashboard", label: "Início", hint: "Indicadores do dia e atalhos", icon: LayoutDashboard }] },
   {
+    label: "Cadastros",
+    items: [
+      { id: "customers", label: "Clientes", hint: "Cadastro, propriedades e histórico", icon: Users },
+      { id: "registrations", label: "Fornecedores", hint: "Consulta de fornecedores e clientes", icon: Users },
+    ],
+  },
+  {
     label: "Comercial",
     items: [
       { id: "calculator", label: "Novo orçamento", hint: "Monte o orçamento com o preço da política", icon: Calculator },
@@ -22,13 +29,6 @@ export const navGroups: NavGroup[] = [
       { id: "quotes", label: "Orçamentos", hint: "Acompanhe, aprove e gere o PDF", icon: FileText },
       { id: "credit", label: "Crédito e cliente 360°", hint: "Score automático, histórico e documentos", icon: ShieldCheck },
       { id: "visits", label: "Visitas", hint: "Agenda dos vendedores", icon: CalendarDays },
-    ],
-  },
-  {
-    label: "Cadastros",
-    items: [
-      { id: "customers", label: "Clientes", hint: "Cadastro, propriedades e histórico", icon: Users },
-      { id: "registrations", label: "Fornecedores", hint: "Consulta de fornecedores e clientes", icon: Users },
     ],
   },
   {
