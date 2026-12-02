@@ -1,9 +1,11 @@
+import { cleanWorkspaceEnabled } from "../../demo/store/mode";
 import { useState } from 'react';
 import { history as h, historySellers, sum, money, decimal } from '../../demo/history/sales';
 import { Panel } from '../../components/Panel';
 import { ScrollableTable } from '../../components/ScrollableTable';
 import HistoricalSales from './HistoricalSales';
 export function RealSellers() {
+  if (cleanWorkspaceEnabled) return <section className="panel"><h2>Nenhum histórico importado</h2><p>Os dados do TGA foram removidos desta base local. O acervo RLM foi preservado em Nutrição e formulação.</p></section>;
   const [selected,setSelected]=useState<{id:string;tab:string}|null>(null);
   const [search,setSearch]=useState('');
   if(selected) return <HistoricalSales initialSeller={selected.id} initialTab={selected.tab} backLabel="Voltar aos vendedores" onBack={()=>setSelected(null)} />;

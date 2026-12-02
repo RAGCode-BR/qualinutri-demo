@@ -1,4 +1,8 @@
-import data from './november2026.json';
+import original from './november2026.json';
+import { cleanWorkspaceEnabled } from '../store/mode';
+const data: typeof original = cleanWorkspaceEnabled
+  ? { ...original, products: [], documents: [], sellers: {} as typeof original.sellers, productTotals: {} as typeof original.productTotals, documentTotals: {} as typeof original.documentTotals, sources: [] }
+  : original;
 export const history = data;
 export const historySellers = Object.entries(data.sellers).sort(([a], [b]) => a.localeCompare(b));
 export const money = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

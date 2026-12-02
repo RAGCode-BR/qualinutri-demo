@@ -1,3 +1,4 @@
+import { cleanWorkspaceEnabled } from "../demo/store/mode";
 import { setRealOnly, useRealOnly } from "../demo/realOnly";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Bell, ChevronDown, ChevronsDown, ChevronsUp, Search } from "lucide-react";
@@ -154,6 +155,7 @@ export function AppHeader({ activeTab, menuOpen, collapsed, badges = {}, alertCo
 /** Chave discreta: alterna entre todos os dados da demonstração e somente os dados reais (PDFs TGA). */
 function RealOnlySwitch() {
   const realOnly = useRealOnly();
+  if (cleanWorkspaceEnabled) return <span className="muted">Dados locais</span>;
   return (
     <button
       type="button"

@@ -1,3 +1,4 @@
+import { cleanWorkspaceEnabled } from "./store/mode";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -11,6 +12,7 @@ const KEY = "qualinutri-demo:real-only";
 export const REAL_ONLY_TABS: ReadonlySet<string> = new Set(["dashboard", "sellers", "analytics", "prices"]);
 
 function read() {
+  if (cleanWorkspaceEnabled) return false;
   try { return localStorage.getItem(KEY) === "1"; } catch { return false; }
 }
 

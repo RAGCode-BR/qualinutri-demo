@@ -1,3 +1,5 @@
+import { cleanWorkspaceEnabled } from "./mode";
+import { emptyWorkspace } from "./empty";
 import { buildSeed } from "../seed";
 import type { DemoTables } from "./types";
 import { isoDate, today } from "./ids";
@@ -8,7 +10,7 @@ export const STORAGE_KEY = "qualinutri-demo:v1";
 /** Aumentar quando o formato do seed mudar: dados antigos são descartados. */
 export const SEED_VERSION = 6;
 
-type Stored = { version: number; seededOn: string; tables: DemoTables };
+type Stored = { cleaned?: boolean; version: number; seededOn: string; tables: DemoTables };
 
 let tables: DemoTables | null = null;
 const listeners = new Set<() => void>();
@@ -16,7 +18,8 @@ const listeners = new Set<() => void>();
 function storage(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
+  } catch (error) {
+    if (cleanWorkspaceEnabled) throw new Error("Limpeza interrompida para preservar seus dados. Não foi possível ler ou salvar a cópia de segurança.", { cause: error });
     return null;
   }
 }
@@ -26,10 +29,30 @@ function load(): DemoTables | null {
     const raw = storage()?.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<Stored>;
+    if (cleanWorkspaceEnabled && !parsed.cleaned) {
+      // A cópia precisa ser gravada antes de substituir qualquer dado.
+      const target = storage();
+      if (!target) throw new Error("Armazenamento indisponível para criar a cópia de segurança.");
+      const backup: Record<string, string> = { [STORAGE_KEY]: raw };
+      const remove: string[] = [];
+      for (let i = 0; i < target.length; i++) {
+        const key = target.key(i);
+        if (key && (key === "qualinutri-demo:historical-scenarios:v1" || key.startsWith("qualinutri-demo:docs:"))) {
+          backup[key] = target.getItem(key) ?? "";
+          remove.push(key);
+        }
+      }
+      target.setItem("qualinutri-backup:before-cleanup", JSON.stringify(backup));
+      const cleaned = emptyWorkspace(parsed.tables?.nutrition);
+      target.setItem(STORAGE_KEY, JSON.stringify({ version: SEED_VERSION, cleaned: true, seededOn: isoDate(today()), tables: cleaned }));
+      remove.forEach((key) => target.removeItem(key));
+      return cleaned;
+    }
     if (parsed.version !== SEED_VERSION || !parsed.tables || !Array.isArray(parsed.tables.customers)) return null;
-    parsed.tables.erp.cash ??= seedCash(new Date((parsed.seededOn ?? isoDate(today())) + "T12:00:00"));
+    parsed.tables.erp.cash ??= cleanWorkspaceEnabled ? emptyWorkspace().erp.cash! : seedCash(new Date((parsed.seededOn ?? isoDate(today())) + "T12:00:00"));
     return parsed.tables;
-  } catch {
+  } catch (error) {
+    if (cleanWorkspaceEnabled) throw new Error("Limpeza interrompida para preservar seus dados. Não foi possível ler ou salvar a cópia de segurança.", { cause: error });
     return null;
   }
 }
@@ -37,7 +60,7 @@ function load(): DemoTables | null {
 function save() {
   if (!tables) return;
   try {
-    const stored: Stored = { version: SEED_VERSION, seededOn: isoDate(today()), tables };
+    const stored: Stored = { cleaned: cleanWorkspaceEnabled, version: SEED_VERSION, seededOn: isoDate(today()), tables };
     storage()?.setItem(STORAGE_KEY, JSON.stringify(stored));
   } catch {
     // Sem armazenamento (navegação privada, cota cheia): a demo segue em memória.
@@ -64,12 +87,12 @@ function notify() {
 export const db = {
   read(): DemoTables {
     if (!tables) {
-      tables = consumeResetParam() ? null : load();
+      tables = cleanWorkspaceEnabled ? load() : consumeResetParam() ? null : load();
       if (!tables) {
-        tables = buildSeed(today());
-        ensureChat(tables, today());
+        tables = cleanWorkspaceEnabled ? emptyWorkspace() : buildSeed(today());
+        if (!cleanWorkspaceEnabled) ensureChat(tables, today());
         save();
-      } else if (ensureChat(tables, today())) {
+      } else if (!cleanWorkspaceEnabled && ensureChat(tables, today())) {
         save();
       }
     }
@@ -85,8 +108,8 @@ export const db = {
     return () => { listeners.delete(listener); };
   },
   reset(): void {
-    tables = buildSeed(today());
-    ensureChat(tables, today());
+    tables = cleanWorkspaceEnabled ? emptyWorkspace(db.read().nutrition) : buildSeed(today());
+    if (!cleanWorkspaceEnabled) ensureChat(tables, today());
     save();
     notify();
   },

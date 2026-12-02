@@ -5,11 +5,12 @@ import { calculateDiet, validateFeed } from "./calculations";
 import type { NutritionFeed } from "./types";
 import type { NutritionWorkspace, Recipe } from "./model";
 import { calculateMixerPlan } from "./mixers";
+import { cleanWorkspaceEnabled } from "../store/mode";
 import { buildNutrition } from "./seed";
 
 export function nutritionState(): NutritionWorkspace {
   const tables = db.read();
-  if (!tables.nutrition) tables.nutrition = buildNutrition();
+  if (!tables.nutrition) tables.nutrition = cleanWorkspaceEnabled ? { feeds: [], diets: [], sourceNutrients: [], imported: [] } : buildNutrition();
   return tables.nutrition;
 }
 
@@ -37,7 +38,7 @@ export function createFormulationTest(): Recipe {
   };
   calculateDiet(next, feeds);
   db.write((tables) => {
-    tables.nutrition ??= buildNutrition();
+    tables.nutrition ??= cleanWorkspaceEnabled ? { feeds: [], diets: [], sourceNutrients: [], imported: [] } : buildNutrition();
     tables.nutrition.feeds.push(...feeds);
     tables.nutrition.diets.push(next);
   });
@@ -50,7 +51,7 @@ export function saveRecipe(recipe: Recipe) {
   if (!recipe.name.trim()) throw new Error("Informe o nome da formulação.");
   const next = { ...structuredClone(recipe), updatedAt: new Date().toISOString() };
   db.write((tables) => {
-    tables.nutrition ??= buildNutrition();
+    tables.nutrition ??= cleanWorkspaceEnabled ? { feeds: [], diets: [], sourceNutrients: [], imported: [] } : buildNutrition();
     const index = tables.nutrition.diets.findIndex((entry) => entry.id === recipe.id);
     if (index < 0) tables.nutrition.diets.push(next);
     else tables.nutrition.diets[index] = next;
@@ -62,7 +63,7 @@ export function saveFeed(feed: NutritionFeed) {
   requireWriter();
   validateFeed(feed);
   db.write((tables) => {
-    tables.nutrition ??= buildNutrition();
+    tables.nutrition ??= cleanWorkspaceEnabled ? { feeds: [], diets: [], sourceNutrients: [], imported: [] } : buildNutrition();
     const index = tables.nutrition.feeds.findIndex((entry) => entry.id === feed.id);
     if (index < 0) tables.nutrition.feeds.push(structuredClone(feed));
     else tables.nutrition.feeds[index] = structuredClone(feed);
@@ -138,7 +139,7 @@ export function publishProduction(recipe: Recipe, product: string, bags: number,
   const id = newId();
   const formulaVersion = { ...structuredClone(recipe), updatedAt: new Date().toISOString() };
   db.write((current) => {
-    current.nutrition ??= buildNutrition();
+    current.nutrition ??= cleanWorkspaceEnabled ? { feeds: [], diets: [], sourceNutrients: [], imported: [] } : buildNutrition();
     current.nutrition.diets = [...current.nutrition.diets.filter((item) => item.id !== recipe.id), formulaVersion];
     const previous = current.erp.formulas.find((formula) => formula.product === product);
     const formula = { id: previous?.id ?? newId(), product, ingredients, version: `Nutrição ${new Date().toISOString()}`,

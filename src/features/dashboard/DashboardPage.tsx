@@ -1,3 +1,4 @@
+import { cleanWorkspaceEnabled } from "../../demo/store/mode";
 import { useMemo, useState, type DragEvent } from "react";
 import { ArrowUpRight, CalendarClock, Sparkles } from "lucide-react";
 import { useAuth } from "../../app/AuthProvider";
@@ -138,7 +139,7 @@ export function DashboardPage() {
           </div>
         </div>
         <button type="button" className="dash-hero-main" onClick={() => open(sales)}>
-          <span className="dash-hero-label">Vendas líquidas · {periodLabels[periodKey].toLowerCase()} <span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">real · TGA</span></span>
+          <span className="dash-hero-label">Vendas líquidas · {periodLabels[periodKey].toLowerCase()} <span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">{cleanWorkspaceEnabled ? "Local" : "real · TGA"}</span></span>
           <strong className="dash-hero-value">{formatKpi(animatedSales, "currency")}</strong>
           <span className="dash-hero-caption">{sales.caption} · clique para ver a lista <ArrowUpRight size={15} aria-hidden="true" /></span>
         </button>
@@ -153,17 +154,17 @@ export function DashboardPage() {
         const days = Math.max(1, new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate());
         return (
           <button type="button" className="dash-goal is-real" onClick={() => canAccessTab("finance", profile) && navigate("finance")}>
-            <span className="dash-goal-text"><strong><span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">real · TGA</span> Meta do mês: {formatKpi(billed, "currency", true)} de {formatKpi(goal, "currency", true)}</strong><small>{missing ? `Faltam ${formatKpi(missing, "currency", true)} · ${formatKpi(missing / days, "currency", true)} por dia nos próximos ${days} dias` : "Meta batida!"}</small></span>
-            <span className="erp-goal-bar"><span style={{ width: `${Math.min(100, (billed / goal) * 100)}%` }} /></span>
-            <b>{Math.round((billed / goal) * 100)}%</b>
+            <span className="dash-goal-text"><strong><span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">{cleanWorkspaceEnabled ? "Local" : "real · TGA"}</span> Meta do mês: {formatKpi(billed, "currency", true)} de {formatKpi(goal, "currency", true)}</strong><small>{missing ? `Faltam ${formatKpi(missing, "currency", true)} · ${formatKpi(missing / days, "currency", true)} por dia nos próximos ${days} dias` : (goal ? "Meta batida!" : "Nenhuma meta cadastrada")}</small></span>
+            <span className="erp-goal-bar"><span style={{ width: `${Math.min(100, (goal > 0 ? billed / goal : 0) * 100)}%` }} /></span>
+            <b>{Math.round((goal > 0 ? billed / goal : 0) * 100)}%</b>
           </button>
         );
       })()}
 
       {canAccessTab("analytics", profile) && (
         <nav className="dash-real-links" aria-label="Relatórios com dados reais">
-          <span className="dash-real-title"><span className="kpi-real">real · TGA</span> Relatórios dos PDFs</span>
-          {REAL_SHORTCUTS.map((item) => (
+          <span className="dash-real-title"><span className="kpi-real">{cleanWorkspaceEnabled ? "Local" : "real · TGA"}</span> {cleanWorkspaceEnabled ? "Nenhum histórico TGA importado" : "Relatórios dos PDFs"}</span>
+          {(cleanWorkspaceEnabled ? [] : REAL_SHORTCUTS).map((item) => (
             <button key={item.key} type="button" title={`${item.hint} · ${item.source}`} onClick={() => openReal(item.target, navigate)}>
               <FileText size={14} aria-hidden="true" /> {item.label}
             </button>
@@ -191,7 +192,7 @@ export function DashboardPage() {
       <div className="dash-columns">
         <section className="dash-card is-real">
           <header className="dash-card-head">
-            <h2>Produtos mais vendidos · 01–13/11 <span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">real · TGA</span></h2>
+            <h2>Produtos mais vendidos <span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">{cleanWorkspaceEnabled ? "Local" : "real · TGA"}</span></h2>
             <button type="button" className="link-button" onClick={() => openReal({ kind: "report", id: "vendas-produto" }, navigate)}>Ver relatório</button>
           </header>
           <BarList
@@ -252,7 +253,7 @@ export function DashboardPage() {
 
         <section className="dash-card is-real">
           <header className="dash-card-head">
-            <h2>Vendas recentes <span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">real · TGA</span></h2>
+            <h2>Vendas recentes <span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">{cleanWorkspaceEnabled ? "Local" : "real · TGA"}</span></h2>
             {canAccessTab("analytics", profile) && <button type="button" className="link-button" onClick={() => openReal({ kind: "report", id: "vendas-periodo" }, navigate)}>Ver todas no relatório</button>}
           </header>
           <ul className="activity">

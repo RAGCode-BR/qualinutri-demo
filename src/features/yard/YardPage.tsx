@@ -39,8 +39,8 @@ export function YardPage() {
         </ul>
       </aside>
       <section className="yard-stage">
-        <iframe key={src} title="Pátio de Carga 3D" src={src} />
-        <button type="button" className="yard-full" onClick={() => window.open(src, "_blank", "noopener")}><Expand size={16} aria-hidden="true" /> Tela cheia</button>
+        {current ? <iframe key={src} title="Pátio de Carga 3D" src={src} /> : <p className="muted">Nenhuma carga selecionada. Cadastre pedidos e monte uma carga para abrir o pátio 3D.</p>}
+        <button disabled={!current} type="button" className="yard-full" onClick={() => window.open(src, "_blank", "noopener")}><Expand size={16} aria-hidden="true" /> Tela cheia</button>
       </section>
     </div>
   );

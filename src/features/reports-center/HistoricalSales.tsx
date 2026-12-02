@@ -1,3 +1,4 @@
+import { cleanWorkspaceEnabled } from "../../demo/store/mode";
 import { useState } from 'react';
 import { history as h, historySellers, money, decimal, sum, loadScenarios, saveScenario, scenarioTotal, customerName, groupName, type ScenarioLine } from '../../demo/history/sales';
 import { HistoryDetail, type HistorySelection } from './HistoryDetail';
@@ -8,6 +9,7 @@ import { Panel } from '../../components/Panel';
 import { ScrollableTable } from '../../components/ScrollableTable';
 
 export default function HistoricalSales({ onBack, initialSeller = "", initialTab = "products", initialQuery = "", backLabel = "Voltar aos relatórios" }: { onBack?: () => void; initialSeller?: string; initialTab?: string; initialQuery?: string; backLabel?: string }) {
+  if (cleanWorkspaceEnabled) return <section className="panel"><h2>Nenhum histórico importado</h2><p>Os dados do TGA foram removidos desta base local. O acervo RLM foi preservado em Nutrição e formulação.</p></section>;
   const [tab, setTab] = useState(initialTab);
   const [seller, setSeller] = useState(initialSeller);
   const [unit, setUnit] = useState('');
