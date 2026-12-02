@@ -92,7 +92,7 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
     ["Fax", sourceField(source, "fax")],
     ["Contato", sourceField(source, "contact_name")],
     ["E-mail principal", customer.email],
-    ["E-mails no PDF", sourceField(source, "email_raw")],
+    ["E-mails no arquivo", sourceField(source, "email_raw")],
     ["Data de nascimento", sourceField(source, "birth_date")],
   ] as const;
   const addressFacts = [
@@ -117,7 +117,7 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
       <section className="detail-section" aria-labelledby="detailContact">
         <h3 id="detailContact">Cadastro e contato</h3>
         {factList(contactFacts)}
-        {!customer.document && sourceField(source, "document_raw") && <p className="field-hint">Documento transcrito do PDF; número inválido ou incompleto. Corrija pelo botão Editar.</p>}
+        {!customer.document && sourceField(source, "document_raw") && <p className="field-hint">Documento transcrito do arquivo de origem; número inválido ou incompleto. Corrija pelo botão Editar.</p>}
       </section>
       {addressFacts.some(([, value]) => Boolean(value)) && <section className="detail-section" aria-labelledby="detailAddress">
         <h3 id="detailAddress">Endereço</h3>

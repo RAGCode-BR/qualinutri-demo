@@ -1,3 +1,4 @@
+import { useNavigate } from "../../app/NavigationContext";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
@@ -20,12 +21,13 @@ const digitsOf = (text: string | null) => (text ?? "").replace(/\D/g, "");
 function matchesSearch(customer: CustomerSummary, term: string, digits: string) {
   const texts = [customer.legal_name, customer.trade_name, customer.legacy_code, customer.document, customer.document_raw, customer.city];
   if (texts.some((value) => value && normalize(value).includes(term))) return true;
-  return digits.length >= 3 && [customer.phone, customer.document, customer.document_raw].some((value) => digitsOf(value).includes(digits));
+  return /^[\d\s()./+\-]+$/.test(term) && digits.length >= 3 && [customer.phone, customer.document, customer.document_raw].some((value) => digitsOf(value).includes(digits));
 }
 
 const pageSizeOptions = [15, 30, 50].map((size) => ({ value: String(size), label: String(size) }));
 
 export function CustomersPage() {
+  const navigate = useNavigate();
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<NoticeState>(null);
@@ -99,6 +101,7 @@ export function CustomersPage() {
 
   return <>
     <Notice notice={notice} />
+    <button type="button" className="secondary-button" onClick={() => navigate("registrations")}>Importar clientes e fornecedores do TGA</button>
     <Panel
       title="Clientes ativos"
       description={!loading && customers.length > 0 ? `${formatNumber(customers.length)} ${customers.length === 1 ? "cliente cadastrado" : "clientes cadastrados"}` : undefined}

@@ -7,7 +7,7 @@ import { useAuth } from "../app/AuthProvider";
 import { DEMO_HIDDEN_TABS } from "../demo/config";
 import type { UserProfile } from "../types/auth";
 
-export type TabId = "sellers" | "analytics" | "chat" | "nutrition" | "finance" | "fiscal" | "credit" | "fleet" | "production" | "approvals" | "yard" | "dashboard" | "calculator" | "discounts" | "terms" | "prices" | "freight" | "policy" | "customers" | "quotes" | "reports" | "updates" | "visits" | "loads" | "checklist" | "users";
+export type TabId = "registrations" | "sellers" | "analytics" | "chat" | "nutrition" | "finance" | "fiscal" | "credit" | "fleet" | "production" | "approvals" | "yard" | "dashboard" | "calculator" | "discounts" | "terms" | "prices" | "freight" | "policy" | "customers" | "quotes" | "reports" | "updates" | "visits" | "loads" | "checklist" | "users";
 
 export type NavItem = { id: TabId; label: string; hint: string; icon: LucideIcon };
 export type NavGroup = { label: string | null; items: NavItem[] };
@@ -39,6 +39,7 @@ export const navGroups: NavGroup[] = [
   {
     label: "Financeiro",
     items: [
+      { id: "registrations", label: "Fornecedores e cadastros TGA", hint: "Clientes, fornecedores e importação de backup", icon: Users },
       { id: "finance", label: "Financeiro", hint: "Bancos, antecipação e conciliação", icon: Landmark },
       { id: "fiscal", label: "Fiscal · NF-e e MDF-e", hint: "Notas com checagem de inscrição estadual", icon: FileCheck2 },
     ],
@@ -92,6 +93,7 @@ export function canAccessTab(tab: TabId, viewer: Viewer) {
   if (hiddenTabs.has(tab)) return false;
   const previewLogins = previewTabs[tab];
   if (previewLogins && !previewLogins.includes(viewer?.login ?? "")) return false;
+  if (tab === "registrations") return role === "administrador" || role === "comercial";
   if (tab === "users" || tab === "updates" || tab === "finance" || tab === "fiscal") return role === "administrador";
   if (tab === "credit" || tab === "approvals") return role === "administrador" || role === "comercial";
   if (tab === "customers" || tab === "quotes" || tab === "reports" || tab === "visits" || tab === "loads" || tab === "yard") return role === "administrador" || role === "comercial";

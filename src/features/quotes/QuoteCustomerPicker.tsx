@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../app/AuthProvider";
-import { listCustomers, type CustomerSummary } from "../../services/customerService";
+import { getCustomer, listCustomers, type CustomerSummary } from "../../services/customerService";
 import type { CalculatorController } from "../calculator/useCalculator";
 import { Select } from "../../components/Select";
 
@@ -29,7 +29,10 @@ export function QuoteCustomerPicker({ controller }: { controller: CalculatorCont
 
   function choose(id: string) {
     const selected = customers.find((option) => option.id === id);
-    if (selected) setCustomer({ id: selected.id, name: selected.legal_name, document: selected.document });
+    if (selected) {
+      setCustomer({ id: selected.id, name: selected.legal_name, document: selected.document });
+      void getCustomer(selected.id).catch(() => setError("Não foi possível carregar a ficha completa do cliente. Tente selecionar novamente."));
+    }
     else if (inactiveCustomer && inactiveCustomer.id === id) setCustomer(inactiveCustomer);
     else setCustomer(null);
   }

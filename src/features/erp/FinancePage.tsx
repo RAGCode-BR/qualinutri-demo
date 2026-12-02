@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { listParties } from "../../demo/registrations/storage";
+import { isSupplier } from "../../demo/registrations/tga";
 import { ArrowDownLeft, ArrowUpRight, Banknote, CheckCircle2, HandCoins, Landmark, Link2, Plus, QrCode, Receipt, RefreshCw, Sparkles } from "lucide-react";
 import { useDemoTables } from "../../demo/app/useDemoTables";
 import { anticipatedKeys, averagedDiscount, billingWindow, discountTitle, discountable, titleKey } from "../../demo/erp/finance";
@@ -408,7 +410,11 @@ function Payables() {
 
 function PayableForm({ onClose, onCreated }: { onClose: () => void; onCreated: (notice: string) => void }) {
   const tables = useDemoTables();
-  const suppliers = [...new Set(tables.payables.map((item) => item.supplier))].sort();
+  const [importedSuppliers, setImportedSuppliers] = useState<string[]>([]);
+  const [supplierLoadError, setSupplierLoadError] = useState("");
+  useEffect(() => { void listParties().then(rows => setImportedSuppliers(rows.filter(isSupplier).map(row => row.name)))
+    .catch(() => setSupplierLoadError("Não foi possível carregar os fornecedores importados.")); }, []);
+  const suppliers = [...new Set([...tables.payables.map((item) => item.supplier), ...importedSuppliers])].sort();
   const [supplier, setSupplier] = useState("");
   const [category, setCategory] = useState<PayableCategory>("Matéria-prima");
   const [description, setDescription] = useState("");
@@ -447,6 +453,7 @@ function PayableForm({ onClose, onCreated }: { onClose: () => void; onCreated: (
           <label htmlFor="paySupplier">Fornecedor</label>
           <input id="paySupplier" list="paySuppliers" value={supplier} onChange={(event) => pickSupplier(event.target.value)} placeholder="Nome do fornecedor" autoComplete="off" />
           <datalist id="paySuppliers">{suppliers.map((name) => <option key={name} value={name} />)}</datalist>
+          {supplierLoadError && <p role="alert">{supplierLoadError}</p>}
         </div>
         <div className="field">
           <label htmlFor="payCategory">Categoria</label>

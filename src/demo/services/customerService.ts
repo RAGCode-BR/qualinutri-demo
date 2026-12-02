@@ -7,6 +7,9 @@ import { clone, db, simulateLatency } from "../store/db";
 import { newId } from "../store/ids";
 import type { Row } from "../store/types";
 import { nowIso, requireSeller } from "./common";
+import { listParties } from "../registrations/storage";
+import { isCustomer } from "../registrations/tga";
+import { partyCustomer } from "../registrations/customer";
 
 export type Customer = Row<"customers">;
 
@@ -56,10 +59,10 @@ function basePayload(input: CustomerInput) {
   };
 }
 
-function ensureUniqueDocument(document: string | null, exceptId: string | null) {
+async function ensureUniqueDocument(document: string | null, exceptId: string | null) {
   if (!document) return;
   const digits = document.replace(/\D/g, "");
-  const duplicate = db.read().customers.some((customer) => customer.active && customer.id !== exceptId && customer.document?.replace(/\D/g, "") === digits);
+  const duplicate = (await listCustomers(true)).some((customer) => customer.active && customer.id !== exceptId && customer.document?.replace(/\D/g, "") === digits);
   if (duplicate) throw new CustomerServiceError("Já existe um cliente ativo com este CPF/CNPJ.");
 }
 
@@ -83,7 +86,7 @@ export async function createCustomer(input: CustomerInput): Promise<Customer> {
   const payload = basePayload(input);
   const document = toValidDocument(input.document);
   const phone = toValidPhone(input.phone);
-  ensureUniqueDocument(document, null);
+  await ensureUniqueDocument(document, null);
   await simulateLatency(null);
   const at = nowIso();
   const customer: Customer = {
@@ -96,12 +99,13 @@ export async function createCustomer(input: CustomerInput): Promise<Customer> {
 
 export async function updateCustomer(id: string, input: CustomerInput, previous?: Pick<Customer, "document" | "phone">): Promise<Customer> {
   requireSeller(CustomerServiceError);
+  await getCustomer(id);
   const payload = {
     ...basePayload(input),
     ...(changed(input.document, previous?.document) && { document: toValidDocument(input.document) }),
     ...(changed(input.phone, previous?.phone) && { phone: toValidPhone(input.phone) }),
   };
-  if ("document" in payload) ensureUniqueDocument(payload.document ?? null, id);
+  if ("document" in payload) await ensureUniqueDocument(payload.document ?? null, id);
   await simulateLatency(null);
   let updated: Customer | undefined;
   db.write((tables) => {
@@ -114,10 +118,12 @@ export async function updateCustomer(id: string, input: CustomerInput, previous?
   return clone(updated);
 }
 
-export function listCustomers(includeInactive = false): Promise<CustomerSummary[]> {
+export async function listCustomers(includeInactive = false): Promise<CustomerSummary[]> {
+  requireSeller(CustomerServiceError);
+  const imported = (await listParties()).filter(isCustomer).map(partyCustomer);
   return simulateLatency(() => {
     requireSeller(CustomerServiceError);
-    return db.read().customers
+    return [...new Map([...imported, ...db.read().customers].map(row => [row.id, row])).values()]
       .filter((customer) => includeInactive || customer.active)
       .map(toSummary)
       .sort((a, b) => a.legal_name.localeCompare(b.legal_name, "pt-BR"));
@@ -125,6 +131,13 @@ export function listCustomers(includeInactive = false): Promise<CustomerSummary[
 }
 
 export async function getCustomer(id: string): Promise<Customer> {
+  requireSeller(CustomerServiceError);
+  if (!db.read().customers.some(row => row.id === id)) {
+    const imported = (await listParties()).find(row => row.id === id && isCustomer(row));
+    if (imported) db.write(tables => {
+      if (!tables.customers.some(row => row.id === id)) tables.customers.push(partyCustomer(imported));
+    });
+  }
   return simulateLatency(() => {
     const customer = db.read().customers.find((item) => item.id === id);
     if (!customer) throw new CustomerServiceError("Cliente não encontrado ou indisponível.");
@@ -134,6 +147,7 @@ export async function getCustomer(id: string): Promise<Customer> {
 
 export async function deactivateCustomer(id: string): Promise<void> {
   requireSeller(CustomerServiceError);
+  await getCustomer(id);
   await simulateLatency(null);
   db.write((tables) => {
     const customer = tables.customers.find((item) => item.id === id);

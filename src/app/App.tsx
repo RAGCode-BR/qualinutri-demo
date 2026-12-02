@@ -35,6 +35,7 @@ import { NavigationContext } from "./NavigationContext";
 import { useDemoBadges } from "../demo/app/useDemoBadges";
 import { PaymentTermsPage } from "../pages/PaymentTermsPage";
 import { ProfilesPage } from "../features/auth/ProfilesPage";
+import { RegistrationsPage } from "../features/customers/RegistrationsPage";
 import { CustomersPage } from "../features/customers/CustomersPage";
 import { QuotesPage } from "../features/quotes/QuotesPage";
 import { ReportsPage } from "../features/reports/ReportsPage";
@@ -70,6 +71,7 @@ const tabContent: Record<TabId, () => React.JSX.Element> = {
   freight: FreightPage,
   policy: CommercialPolicyPage,
   customers: CustomersPage,
+  registrations: RegistrationsPage,
   quotes: QuotesPage,
   reports: ReportsPage,
   updates: UpdatesPage,

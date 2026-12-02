@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { listCustomers, type CustomerSummary } from "../../services/customerService";
 import { ArrowUpRight } from "lucide-react";
 import { useAuth } from "../../app/AuthProvider";
 import { useDemoTables } from "../../demo/app/useDemoTables";
@@ -25,7 +26,23 @@ export function PageKpis({ tab }: { tab: TabId }) {
   const tables = useDemoTables();
   const { profile } = useAuth();
   const [open, setOpen] = useState<PageKpi | null>(null);
-  const kpis = useMemo(() => pageKpis(tab, tables, today(), profile), [tab, tables, profile]);
+  const [customers, setCustomers] = useState<CustomerSummary[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (tab === "customers") void listCustomers().then(rows => { if (!cancelled) setCustomers(rows); }).catch(() => { if (!cancelled) setCustomers(null); });
+    return () => { cancelled = true; };
+  }, [tab, tables]);
+  const kpis = useMemo(() => {
+    // A data da importação não é a data de cadastro no TGA. Sem histórico de
+    // vendas, também não é possível afirmar que o cliente ficou 90 dias sem comprar.
+    if (tab === "customers" && customers?.some(row => row.id.startsWith("tga:"))) return [{
+      id: "active", label: "Clientes disponíveis", value: customers.length, format: "number" as const,
+      caption: "Situação no TGA não conferida",
+      selection: { title: "Clientes disponíveis no sistema", columns: [{ key: "name", label: "Cliente" }, { key: "document", label: "CPF/CNPJ" }, { key: "phone", label: "Telefone" }],
+        rows: customers.map(row => ({ id: row.id, name: row.legal_name, document: row.document, phone: row.phone })) },
+    }];
+    return pageKpis(tab, tables, today(), profile);
+  }, [tab, tables, profile, customers]);
   if (kpis.length === 0) return null;
   return (
     <>
