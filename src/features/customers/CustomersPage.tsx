@@ -101,9 +101,9 @@ export function CustomersPage() {
 
   return <>
     <Notice notice={notice} />
-    <button type="button" className="secondary-button" onClick={() => navigate("registrations")}>Importar clientes e fornecedores do TGA</button>
+    <button type="button" className="secondary-button" onClick={() => navigate("registrations")}>Consultar fornecedores</button>
     <Panel
-      title="Clientes ativos"
+      title="Clientes"
       description={!loading && customers.length > 0 ? `${formatNumber(customers.length)} ${customers.length === 1 ? "cliente cadastrado" : "clientes cadastrados"}` : undefined}
       actions={newCustomerButton}
       flush

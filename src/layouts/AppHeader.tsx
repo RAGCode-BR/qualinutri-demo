@@ -163,7 +163,7 @@ function RealOnlySwitch() {
       aria-checked={realOnly}
       aria-label="Somente dados reais"
       className={`real-toggle${realOnly ? " is-on" : ""}`}
-      title={realOnly ? "Mostrando só os dados reais dos PDFs TGA. Clique para ver também os dados da demonstração." : "Mostrando dados da demonstração. Clique para ver somente os dados reais."}
+      title={realOnly ? "Mostrando somente o histórico real. Clique para ver também os dados da demonstração." : "Mostrando dados da demonstração. Clique para ver somente os dados reais."}
       onClick={() => setRealOnly(!realOnly)}
     >
       <span className="real-toggle-track" aria-hidden="true"><span /></span>

@@ -44,7 +44,7 @@ export function parseTga(text: string, fileName: string): TgaPreview {
       phoneSecondary: at(557, 572), email: at(572, 732).match(/[^\s;<>]+@[^\s;<>]+\.[^\s;<>]+/)?.[0] ?? "",
       raw: line, sourceFile: fileName, importedAt: "", active: true });
   }
-  if (!parties.length) throw new Error("Não foram encontrados cadastros no layout CFO do TGA.");
+  if (!parties.length) throw new Error("Não foram encontrados cadastros no formato CFO compatível com este sistema.");
   const documents = parties.map(p => p.document.replace(/\D/g, "")).filter(Boolean);
   return { parties, customers: parties.filter(p => p.kind === "C").length, suppliers: parties.filter(p => p.kind === "F").length,
     both: parties.filter(p => p.kind === "A").length, auxiliary,

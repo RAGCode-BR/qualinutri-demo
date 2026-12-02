@@ -44,7 +44,7 @@ export function KpiCard({ kpi, index, dragging, onOpen, onDragStart, onDragOver,
         <span className="kpi-card-label">
           {kpi.label}
           {kpi.simulated && !noReal && <span className="kpi-sim">simulado</span>}
-          {kpi.real && <span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">real · TGA</span>}
+          {kpi.real && <span className="kpi-real" title="Histórico de vendas · 01–13/11/2026">Histórico</span>}
         </span>
         {noReal ? <span className="no-real-inline">{NO_REAL_TEXT}</span> : <>
         <strong className="kpi-card-value">{formatKpi(animated, kpi.format, true)}</strong>

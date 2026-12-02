@@ -18,11 +18,17 @@ export const navGroups: NavGroup[] = [
     label: "Comercial",
     items: [
       { id: "calculator", label: "Novo orçamento", hint: "Monte o orçamento com o preço da política", icon: Calculator },
-      { id: "sellers", label: "Vendedores", hint: "Vendedores reais, produtos e vendas do TGA", icon: Users },
+      { id: "sellers", label: "Vendedores", hint: "Vendedores, produtos e vendas", icon: Users },
       { id: "quotes", label: "Orçamentos", hint: "Acompanhe, aprove e gere o PDF", icon: FileText },
-      { id: "customers", label: "Clientes", hint: "Cadastro, propriedades e histórico", icon: Users },
       { id: "credit", label: "Crédito e cliente 360°", hint: "Score automático, histórico e documentos", icon: ShieldCheck },
       { id: "visits", label: "Visitas", hint: "Agenda dos vendedores", icon: CalendarDays },
+    ],
+  },
+  {
+    label: "Cadastros",
+    items: [
+      { id: "customers", label: "Clientes", hint: "Cadastro, propriedades e histórico", icon: Users },
+      { id: "registrations", label: "Fornecedores", hint: "Consulta de fornecedores e clientes", icon: Users },
     ],
   },
   {
@@ -39,7 +45,6 @@ export const navGroups: NavGroup[] = [
   {
     label: "Financeiro",
     items: [
-      { id: "registrations", label: "Fornecedores e cadastros TGA", hint: "Clientes, fornecedores e importação de backup", icon: Users },
       { id: "finance", label: "Financeiro", hint: "Bancos, antecipação e conciliação", icon: Landmark },
       { id: "fiscal", label: "Fiscal · NF-e e MDF-e", hint: "Notas com checagem de inscrição estadual", icon: FileCheck2 },
     ],

@@ -62,13 +62,13 @@ export const REAL_KPI_IDS = new Set<Kpi['id']>(['sales', 'ticket', 'topProduct']
 export function withRealKpis(kpis: Kpi[], period: Period, today: Date): Kpi[] {
   const docs = realDocsIn(period);
   const net = sum(docs, r => r.net);
-  const sales = realDocsSelection('Vendas reais no período · TGA', docs);
+  const sales = realDocsSelection('Vendas no período', docs);
   const ranking = realProductRanking();
   const leader = ranking[0];
   const real: Partial<Record<Kpi['id'], Kpi>> = {
     sales: {
       id: 'sales', label: 'Vendas', value: net, format: 'currency', previous: null, trend: realDailySales(today), target: 'analytics', selection: sales,
-      caption: `${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'} reais · TGA`,
+      caption: `${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'} no histórico`,
     },
     ticket: {
       id: 'ticket', label: 'Ticket médio', value: docs.length ? net / docs.length : 0, format: 'currency', previous: null, trend: [], target: 'analytics',

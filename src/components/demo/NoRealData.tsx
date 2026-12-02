@@ -10,7 +10,7 @@ export function NoRealData({ compact = false }: { compact?: boolean }) {
     <section className="no-real" role="status">
       <DatabaseZap size={34} aria-hidden="true" />
       <strong>{NO_REAL_TEXT}</strong>
-      <small>Esta tela só tem dados fictícios da demonstração. Os dados reais (PDFs TGA, 01 a 13/11/2026) estão em Início, Vendedores, Relatórios e Produtos.</small>
+      <small>Esta tela só tem dados fictícios da demonstração. Os dados históricos (01 a 13/11/2026) estão em Início, Vendedores, Relatórios e Produtos.</small>
       <button type="button" className="secondary-button compact-secondary" onClick={() => setRealOnly(false)}>Mostrar também os dados da demonstração</button>
     </section>
   );

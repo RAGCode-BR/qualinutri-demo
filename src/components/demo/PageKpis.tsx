@@ -37,7 +37,7 @@ export function PageKpis({ tab }: { tab: TabId }) {
     // vendas, também não é possível afirmar que o cliente ficou 90 dias sem comprar.
     if (tab === "customers" && customers?.some(row => row.id.startsWith("tga:"))) return [{
       id: "active", label: "Clientes disponíveis", value: customers.length, format: "number" as const,
-      caption: "Situação no TGA não conferida",
+      caption: "Situação cadastral não conferida",
       selection: { title: "Clientes disponíveis no sistema", columns: [{ key: "name", label: "Cliente" }, { key: "document", label: "CPF/CNPJ" }, { key: "phone", label: "Telefone" }],
         rows: customers.map(row => ({ id: row.id, name: row.legal_name, document: row.document, phone: row.phone })) },
     }];

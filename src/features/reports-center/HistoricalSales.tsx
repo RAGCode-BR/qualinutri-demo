@@ -9,7 +9,7 @@ import { Panel } from '../../components/Panel';
 import { ScrollableTable } from '../../components/ScrollableTable';
 
 export default function HistoricalSales({ onBack, initialSeller = "", initialTab = "products", initialQuery = "", backLabel = "Voltar aos relatórios" }: { onBack?: () => void; initialSeller?: string; initialTab?: string; initialQuery?: string; backLabel?: string }) {
-  if (cleanWorkspaceEnabled) return <section className="panel"><h2>Nenhum histórico importado</h2><p>Os dados do TGA foram removidos desta base local. O acervo RLM foi preservado em Nutrição e formulação.</p></section>;
+  if (cleanWorkspaceEnabled) return <section className="panel"><h2>Nenhum histórico de vendas disponível</h2><p>As vendas aparecerão aqui quando houver histórico disponível.</p></section>;
   const [tab, setTab] = useState(initialTab);
   const [seller, setSeller] = useState(initialSeller);
   const [unit, setUnit] = useState('');
@@ -31,7 +31,7 @@ export default function HistoricalSales({ onBack, initialSeller = "", initialTab
   const total = (() => { try { return scenarioTotal(lines); } catch { return null; } })();
   return <div className="nutrition-stack">
     {onBack && <button className="secondary-button" onClick={onBack}>{backLabel}</button>}
-    <Panel title="Histórico real e simulação comercial" description="Qualinutri · 01 a 13/11/2026 · relatórios TGA emitidos em 14/11/2026.">
+    <Panel title="Histórico real e simulação comercial" description="Qualinutri · 01 a 13/11/2026 · relatórios emitidos em 14/11/2026.">
       <p>Dados reais dos PDFs: 95 linhas de produtos, 43 produtos, 134 documentos e 13 vendedores. Histórico preservado, separado dos pedidos fictícios da demo.</p>
       <p>Preço médio histórico não é preço atual. KG e SC são unidades independentes; não há conversão automática para peso. Os PDFs não informam os produtos de cada documento, prazos financeiros, estoque ou dimensões.</p>
       <div className="nutrition-actions">{[['products','Produtos por vendedor'],['documents','Vendas gerais'],['reconcile','Conferência dos PDFs'],['scenario','Cenário simulado']].map(([id,label]) => <button className={tab === id ? 'primary-button' : 'secondary-button'} key={id} onClick={() => setTab(id)}>{label}</button>)}</div>

@@ -1,3 +1,4 @@
+import { cleanWorkspaceEnabled } from "../../demo/store/mode";
 import { SALES_REPORTS } from "../../demo/reports/sales";
 import { isRealReport } from "../../demo/history/reports";
 import HistoricalSales from "./HistoricalSales";
@@ -55,7 +56,7 @@ function preview(report: ReportDef, tables: ReturnType<typeof useDemoTables>, fi
 const HIGHLIGHTS = ["vendas-periodo", "vendas-produto", "receber", "carteira"];
 
 const REAL_PERIOD = { from: "2026-11-01", to: "2026-11-13" };
-const REAL_BADGE = <span className="kpi-real" title="Dados reais dos PDFs TGA, 01–13/11/2026">real · TGA</span>;
+const REAL_BADGE = <span className="kpi-real" title="Histórico de vendas · 01–13/11/2026">Histórico</span>;
 
 /** Número de destaque de cada atalho real, tirado direto dos PDFs. */
 function realFigure(item: RealShortcut): { value: string; caption: string } {
@@ -150,9 +151,9 @@ export function ReportsCenter() {
         </div>
       </section>
 
-      {!query && (
-        <section className="rc-real" aria-label="Dados reais dos PDFs TGA">
-          <h3>Dados reais da Qualinutri {REAL_BADGE}<small>Relatórios TGA · 01 a 13/11/2026 · emitidos em 14/11/2026</small></h3>
+      {!query && !cleanWorkspaceEnabled && (
+        <section className="rc-real" aria-label="Histórico de vendas">
+          <h3>Dados reais da Qualinutri {REAL_BADGE}<small>Período de 01 a 13/11/2026 · relatórios emitidos em 14/11/2026</small></h3>
           <div className="rc-real-grid">
             {REAL_SHORTCUTS.map((item, index) => {
               const figure = realFigure(item);
@@ -307,7 +308,7 @@ function ReportView({ report: suppliedReport, onBack, onOpen }: { report: Report
 
   return (
     <div className="rc-view">
-      {isRealReport(suppliedReport) && !realOnly && <label className="field">Base dos dados<select value={real ? "real" : "demo"} onChange={e => { setReal(e.target.value === "real"); setFilters({ ...defaultFilters(now), ...(e.target.value === "real" ? { from: "2026-11-01", to: "2026-11-13" } : {}) }); }}><option value="real">Histórico real TGA · 01–13/11/2026</option><option value="demo">Operações simuladas da demo</option></select></label>}
+      {isRealReport(suppliedReport) && !realOnly && <label className="field">Base dos dados<select value={real ? "real" : "demo"} onChange={e => { setReal(e.target.value === "real"); setFilters({ ...defaultFilters(now), ...(e.target.value === "real" ? { from: "2026-11-01", to: "2026-11-13" } : {}) }); }}><option value="real">Histórico real · 01–13/11/2026</option><option value="demo">Operações simuladas da demo</option></select></label>}
       <header className="rc-view-head">
         <button type="button" className="secondary-button compact-secondary" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />&nbsp;Todos os relatórios</button>
         <div className="rc-view-title">

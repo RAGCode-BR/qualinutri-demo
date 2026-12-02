@@ -43,20 +43,20 @@ export function CommandPalette({ onNavigate, onClose }: CommandPaletteProps) {
     const real = (target: Parameters<typeof openReal>[0]) => () => { onClose(); openReal(target, onNavigate); };
     const realScreens: Result[] = realOk ? REAL_SHORTCUTS
       .filter((item) => !needle || normalize(`${item.label} ${item.hint} ${item.source} real tga pdf relatorio`).includes(needle))
-      .map((item) => ({ id: `real-${item.key}`, kind: "Relatório real · TGA", title: item.label, detail: `${item.hint} · ${item.source}`, icon: FileText, run: real(item.target) })) : [];
+      .map((item) => ({ id: `real-${item.key}`, kind: "Relatório Histórico", title: item.label, detail: `${item.hint} · ${item.source}`, icon: FileText, run: real(item.target) })) : [];
     if (!needle) return [...realScreens, ...screens];
     const list: Result[] = [...realScreens, ...screens];
     if (realOk) {
       for (const [id, name] of Object.entries(realHistory.sellers).filter(([id, name]) => normalize(`${id} ${name}`).includes(needle)).slice(0, 4)) {
-        list.push({ id: `rs-${id}`, kind: "Vendedor real · TGA", title: `${id} · ${name}`, detail: "Vendas gerais do vendedor (01–13/11)", icon: User, run: real({ kind: "report", id: "vendas-periodo", seller: id }) });
+        list.push({ id: `rs-${id}`, kind: "Vendedor Histórico", title: `${id} · ${name}`, detail: "Vendas gerais do vendedor (01–13/11)", icon: User, run: real({ kind: "report", id: "vendas-periodo", seller: id }) });
       }
       const products = new Map(realHistory.products.map((row) => [row.code, row.name]));
       for (const [code, name] of [...products].filter(([code, name]) => normalize(`${code} ${name}`).includes(needle)).slice(0, 4)) {
-        list.push({ id: `rp-${code}`, kind: "Produto real · TGA", title: `${code} · ${name}`, detail: "Quem vendeu, quantidade e valor (01–13/11)", icon: FileText, run: real({ kind: "report", id: "vendas-produto", product: code }) });
+        list.push({ id: `rp-${code}`, kind: "Produto Histórico", title: `${code} · ${name}`, detail: "Quem vendeu, quantidade e valor (01–13/11)", icon: FileText, run: real({ kind: "report", id: "vendas-produto", product: code }) });
       }
       const docs = realHistory.documents.filter((row) => normalize(`${row.document} ${row.customerCode} ${realCustomer(row)}`).includes(needle));
       for (const row of docs.slice(0, 4)) {
-        list.push({ id: `rd-${row.document}-${row.customerCode}`, kind: "Venda real · TGA", title: `${row.document} · ${realCustomer(row)}`, detail: `${row.date.split("-").reverse().join("/")} · ${formatKpi(row.net, "currency")}`, icon: FileText, run: real({ kind: "history", tab: "documents", query: row.document }) });
+        list.push({ id: `rd-${row.document}-${row.customerCode}`, kind: "Venda Histórico", title: `${row.document} · ${realCustomer(row)}`, detail: `${row.date.split("-").reverse().join("/")} · ${formatKpi(row.net, "currency")}`, icon: FileText, run: real({ kind: "history", tab: "documents", query: row.document }) });
       }
     }
     if (isRealOnly()) return list;

@@ -5,7 +5,7 @@ export const isRealReport = (report: ReportDef) => report.description.startsWith
 export function realSalesReport(original: ReportDef): ReportDef {
   const product = original.id === 'vendas-produto';
   const seller = original.id === 'vendas-vendedor';
-  return { ...original, description: 'Histórico real dos PDFs TGA · 01 a 13/11/2026. Valores e vendedores originais.', filters: product ? ['seller','product'] : ['seller'],
+  return { ...original, description: 'Histórico real de vendas · 01 a 13/11/2026. Valores e vendedores originais.', filters: product ? ['seller','product'] : ['seller'],
     run(_tables, f: ReportFilters) {
       const complete = f.from <= h.period.start && f.to >= h.period.end;
       const ps = h.products.filter(r => complete && (!f.seller || r.seller===f.seller) && (!f.product || r.code===f.product));
@@ -24,6 +24,6 @@ export function realSalesReport(original: ReportDef): ReportDef {
         title:'Documentos reais · vendas gerais',columns:[{key:'vendedor',label:'Vendedor'},{key:'cliente',label:'Cliente/fornecedor'},{key:'documento',label:'Documento'},{key:'serie',label:'Série'},{key:'data',label:'Emissão',format:'date'},{key:'bruto',label:'Bruto',format:'currency'},{key:'desconto',label:'Descontos',format:'currency'},{key:'despesa',label:'Despesa',format:'currency'},{key:'liquido',label:'Líquido',format:'currency'},{key:'status',label:'Status original'}],rows:ds.map(r=>({vendedor:names(r.seller),cliente:`${r.customerCode} · ${customerName(r)}`,documento:r.document,serie:r.series,data:r.date,bruto:r.gross,desconto:r.discount,despesa:r.expense,liquido:r.net,status:r.status||'Em branco',_drill:fd('seller',r.seller)})),
       };
       return {kpis:[{id:'total',label:'Vendas líquidas · histórico real',value:product?sum(ps,r=>r.value):sum(ds,r=>r.net),format:'currency'},{id:'count',label:product?'Linhas de produtos':'Documentos reais',value:product?ps.length:ds.length,format:'number'},{id:'sellers',label:'Vendedores no recorte',value:new Set((product?ps:ds).map(r=>r.seller)).size,format:'number'}],charts:[],table,
-        notes:['Fonte: PDFs TGA, 01–13/11/2026. Dados reais; pedidos operacionais da demo continuam simulados.',...(!complete?['Quantidades e produtos só estão disponíveis para o período completo 01–13/11; não é possível atribuí-los a um dia/documento.']:[]),'KG e SC são independentes. Valores negativos foram preservados. Preço médio histórico não é preço vigente.','Os PDFs não vinculam produtos a documentos. Conversão, metas, comissão e visitas não foram inferidas.']};
+        notes:['Fonte: relatórios de vendas, 01–13/11/2026. Dados reais; pedidos operacionais da demo continuam simulados.',...(!complete?['Quantidades e produtos só estão disponíveis para o período completo 01–13/11; não é possível atribuí-los a um dia/documento.']:[]),'KG e SC são independentes. Valores negativos foram preservados. Preço médio histórico não é preço vigente.','Os PDFs não vinculam produtos a documentos. Conversão, metas, comissão e visitas não foram inferidas.']};
     } };
 }
