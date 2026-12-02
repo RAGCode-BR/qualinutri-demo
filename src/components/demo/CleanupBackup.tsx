@@ -9,5 +9,6 @@ export function CleanupBackup() {
     a.href = url; a.download = "qualinutri-backup-antes-da-limpeza.json"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  return <div className="muted" style={{ padding: "12px 24px" }}>Base local sem exemplos e sem histórico TGA. Nutrição/RLM preservados. <button type="button" className="secondary-button" onClick={download}>Baixar backup anterior à limpeza</button></div>;
+  const hasBackup = !!localStorage.getItem("qualinutri-backup:before-cleanup");
+  return <div className="muted" style={{ padding: "12px 24px" }}>Base sem exemplos e sem histórico TGA. Dados de Nutrição/RLM já salvos neste navegador são preservados. {hasBackup && <button type="button" className="secondary-button" onClick={download}>Baixar backup anterior à limpeza</button>}</div>;
 }

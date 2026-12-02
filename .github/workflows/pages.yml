@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build -- --base=/qualinutri-demo/
+        env:
+          VITE_CLEAN_WORKSPACE: "1"
       - run: node scripts/check-public-bundle.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
