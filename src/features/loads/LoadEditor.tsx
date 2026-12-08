@@ -18,7 +18,7 @@ export type EditorState = {
   vehicleId: string;
   plannedDate: string;
   notes: string;
-  /** Pedidos na carga, por id do orçamento. */
+  /** Pedidos na carga, por id da venda. */
   orders: Record<string, OrderSelection>;
   /** Ordem de entrega: chaves de cliente, a primeira é a 1ª parada. */
   stops: string[];
@@ -345,7 +345,7 @@ export function LoadEditor({ initial, vehicles, pallet, onChange, onClose }: Loa
           )}
         </Panel>
 
-        <Panel title="Pedidos a enviar" description="Orçamentos aprovados com sacas ainda não colocadas em nenhuma carga.">
+        <Panel title="Pedidos a enviar" description="Vendas confirmadas com sacas ainda não colocadas em nenhuma carga.">
           {loadError ? (
             <div className="empty-items">
               <p><strong>{loadError}</strong></p>
@@ -359,7 +359,7 @@ export function LoadEditor({ initial, vehicles, pallet, onChange, onClose }: Loa
               </div>
               {available.length === 0 ? (
                 <EmptyState title={term ? "Nenhum pedido encontrado." : "Nenhum pedido a enviar."}>
-                  {term ? "Confira o nome ou o número digitado." : "Só orçamentos aprovados, com sacas ainda não colocadas em carga, aparecem aqui."}
+                  {term ? "Confira o nome ou o número digitado." : "Só vendas confirmadas, com sacas ainda não colocadas em carga, aparecem aqui."}
                 </EmptyState>
               ) : (
                 <ul className="load-candidates">

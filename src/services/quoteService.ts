@@ -4,7 +4,7 @@ import type { Database, Json } from "../types/database.types";
 import type { QuoteSnapshot, QuoteSnapshotItem } from "../types/quote";
 
 type QuoteRow = Database["public"]["Tables"]["quotes"]["Row"];
-type QuoteItemRow = Database["public"]["Tables"]["quote_items"]["Row"];
+type QuoteItemRow = Database["public"]["Tables"]["quote_items"]["Row"] & { unit_snapshot?: string };
 
 export type SavedQuoteSummary = Pick<
   QuoteRow,

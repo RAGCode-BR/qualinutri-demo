@@ -13,6 +13,7 @@ export type SavedQuoteForEditing = {
 
 export type SavedQuoteItemForEditing = {
   display_order: number;
+  unit_snapshot?: string;
   product_name_snapshot: string;
   payment_term_snapshot: string | null;
   table_unit_price: number | string;
@@ -60,6 +61,7 @@ export function quoteToCalculatorState(
       return {
         id: firstItemId + position,
         name: item.product_name_snapshot,
+        unit: item.unit_snapshot ?? "SC",
         productIndex: indexOrEmpty(catalog.products.findIndex((product) => product.name === item.product_name_snapshot)),
         paymentTermIndex: indexOrEmpty(catalog.paymentTermLabels.findIndex((label) => label === item.payment_term_snapshot)),
         tableUnitPrice: Number(item.table_unit_price),

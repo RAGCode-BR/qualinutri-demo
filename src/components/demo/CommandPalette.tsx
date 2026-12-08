@@ -17,7 +17,7 @@ function normalize(text: string) {
 
 type CommandPaletteProps = { onNavigate: (tab: TabId) => void; onClose: () => void };
 
-/** Busca global: telas, clientes, orçamentos, veículos e registros. Enter abre. */
+/** Busca global: telas, clientes, vendas, veículos e registros. Enter abre. */
 export function CommandPalette({ onNavigate, onClose }: CommandPaletteProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const tables = useDemoTables();
@@ -62,13 +62,13 @@ export function CommandPalette({ onNavigate, onClose }: CommandPaletteProps) {
     if (isRealOnly()) return list;
     if (canAccessTab("customers", profile)) {
       for (const customer of tables.customers.filter((row) => row.active && normalize(`${row.legal_name} ${row.trade_name ?? ""} ${row.document ?? ""}`).includes(needle)).slice(0, 6)) {
-        list.push({ id: `c-${customer.id}`, kind: "Cliente · Enter cria orçamento", title: customer.legal_name, detail: customer.document ?? undefined, icon: User, run: () => { onClose(); openCalculatorForCustomer({ id: customer.id, name: customer.legal_name, document: customer.document }); } });
+        list.push({ id: `c-${customer.id}`, kind: "Cliente · Enter cria venda", title: customer.legal_name, detail: customer.document ?? undefined, icon: User, run: () => { onClose(); openCalculatorForCustomer({ id: customer.id, name: customer.legal_name, document: customer.document }); } });
       }
     }
     if (canAccessTab("quotes", profile)) {
       const number = Number(needle.replace(/\D/g, ""));
       for (const quote of tables.quotes.filter((row) => (number && String(row.quote_number).includes(String(number))) || normalize(row.customer_name_snapshot ?? "").includes(needle)).slice(0, 6)) {
-        list.push({ id: `q-${quote.id}`, kind: "Orçamento", title: `#${quote.quote_number} · ${quote.customer_name_snapshot ?? "Sem cliente"}`, detail: formatKpi(quote.grand_total, "currency"), icon: FileText, run: go("quotes") });
+        list.push({ id: `q-${quote.id}`, kind: "Venda", title: `#${quote.quote_number} · ${quote.customer_name_snapshot ?? "Sem cliente"}`, detail: formatKpi(quote.grand_total, "currency"), icon: FileText, run: go("quotes") });
       }
     }
     if (canAccessTab("loads", profile)) {
@@ -92,7 +92,7 @@ export function CommandPalette({ onNavigate, onClose }: CommandPaletteProps) {
       <div className="palette-inner">
         <label className="palette-search">
           <Search size={20} aria-hidden="true" />
-          <input autoFocus placeholder="Busque telas, clientes, orçamentos, veículos…" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onKey} aria-controls="palette-results" />
+          <input autoFocus placeholder="Busque telas, clientes, vendas, veículos…" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onKey} aria-controls="palette-results" />
           <kbd>Esc</kbd>
         </label>
         <ul id="palette-results" className="palette-results" role="listbox">

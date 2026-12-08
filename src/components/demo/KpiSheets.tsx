@@ -82,8 +82,8 @@ function OpenQuotesSheet({ kpi, tables, onList, onOpenQuote, onClose }: Common) 
     );
   };
   return (
-    <Sheet variant="bottom" label="Orçamentos em aberto" onClose={onClose}>
-      <header className="sheet-head"><p className="drawer-kicker">Orçamentos em aberto</p><h2>{formatKpi(kpi.value, "currency")} <small>{kpi.caption}</small></h2></header>
+    <Sheet variant="bottom" label="Vendas em aberto" onClose={onClose}>
+      <header className="sheet-head"><p className="drawer-kicker">Vendas em aberto</p><h2>{formatKpi(kpi.value, "currency")} <small>{kpi.caption}</small></h2></header>
       <div className="kpi-board">{column("draft", "Rascunho")}{column("issued", "Enviado · aguardando o cliente")}</div>
       <ListButton onList={onList} />
     </Sheet>
@@ -98,7 +98,7 @@ function ConversionSheet({ kpi, tables, period, onList, onClose }: Common) {
   const sellers = [...new Set(created.map((quote) => quote.created_by))].map((id) => {
     const mine = created.filter((quote) => quote.created_by === id);
     const sent = mine.filter((quote) => quote.issued_at).length;
-    return { label: sellerOf(tables, id), value: sent ? (mine.filter((quote) => quote.status === "approved").length / sent) * 100 : 0, sub: `${mine.length} orçamentos` };
+    return { label: sellerOf(tables, id), value: sent ? (mine.filter((quote) => quote.status === "approved").length / sent) * 100 : 0, sub: `${mine.length} vendas` };
   }).sort((a, b) => b.value - a.value);
   return (
     <Sheet variant="center" label="Conversão" onClose={onClose}>
@@ -233,7 +233,7 @@ function CustomersSheet({ kpi, tables, period, onList, onClose, onNewQuote }: Co
                 {customer.trade_name && <small><Building2 size={12} aria-hidden="true" /> {customer.trade_name}</small>}
                 <small><MapPin size={12} aria-hidden="true" /> {city(customer.address) || "—"}</small>
                 <small><Phone size={12} aria-hidden="true" /> {customer.phone ?? "—"}</small>
-                {onNewQuote && <button type="button" className="link-button" onClick={() => onNewQuote({ id: customer.id, name: customer.legal_name, document: customer.document })}><FilePlus2 size={14} aria-hidden="true" /> Novo orçamento</button>}
+                {onNewQuote && <button type="button" className="link-button" onClick={() => onNewQuote({ id: customer.id, name: customer.legal_name, document: customer.document })}><FilePlus2 size={14} aria-hidden="true" /> Nova venda</button>}
               </article>
             ))}
           </div>

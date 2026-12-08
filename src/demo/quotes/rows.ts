@@ -26,6 +26,6 @@ export function snapshotToRows(snapshot: QuoteSnapshot, meta: QuoteRowMeta): { q
     approved_at: null,
     cancelled_at: null,
   };
-  const items = payload.items.map((item, index) => ({ ...item, id: meta.itemId(index), quote_id: meta.id, created_at: meta.createdAt }));
+  const items = payload.items.map((item, index) => ({ ...item, unit_snapshot: snapshot.items[index].unit ?? "SC", id: meta.itemId(index), quote_id: meta.id, created_at: meta.createdAt }));
   return { quote, items };
 }

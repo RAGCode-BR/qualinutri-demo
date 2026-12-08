@@ -215,15 +215,15 @@ export function useCalculator() {
 
   function submitItem() {
     const tableUnitPrice = numberOrZero(itemForm.tableUnitPrice);
-    const quantity = Number.parseInt(itemForm.quantity, 10) || 0;
+    const quantity = Number(itemForm.quantity);
 
     if (tableUnitPrice <= 0) {
       setItemError({ field: "tablePrice", message: "Informe o preço de tabela (escolha o produto, ou digite o preço)." });
       document.getElementById("tablePrice")?.focus();
       return;
     }
-    if (quantity < 1) {
-      setItemError({ field: "quantity", message: "Informe uma quantidade de pelo menos 1 saca." });
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      setItemError({ field: "quantity", message: "Informe uma quantidade maior que zero." });
       document.getElementById("quantity")?.focus();
       return;
     }
@@ -231,11 +231,18 @@ export function useCalculator() {
       ? undefined
       : products[Number(itemForm.productIndex)];
     // Produto do catálogo traz o peso do cadastro; no preço manual o peso é obrigatório.
-    const weightKg = product?.weightKg ?? numberOrZero(itemForm.bagWeightKg);
-    if (weightKg <= 0) {
+    const weightKg = product?.weightKg || numberOrZero(itemForm.bagWeightKg);
+    if (weightKg <= 0 && !product) {
       setItemError({ field: "bagWeight", message: "Escolha o peso da saca do produto com preço manual." });
       document.getElementById("bagWeight")?.focus();
       return;
+    }
+    const unit = product?.unit ?? "SC";
+    if (!["KG", "LT"].includes(unit) && !Number.isInteger(quantity)) {
+      setItemError({field:"quantity",message:`A quantidade em ${unit} precisa ser inteira.`}); return;
+    }
+    if (weightKg <= 0 && (freightForm.table || handlingEnabled)) {
+      setItemError({field:"bagWeight",message:"Informe o peso unitário para calcular frete ou chapa."}); return;
     }
     setItemError(null);
     setLastRemoved(null);
@@ -255,6 +262,7 @@ export function useCalculator() {
     const orderItem: OrderItem = {
       id: editingIndex === null ? nextId.current++ : items[editingIndex].id,
       name: product?.name ?? (keepOriginal ? previous.name : "Preço informado manualmente"),
+      unit: product?.unit ?? previous?.unit ?? "SC",
       productIndex: itemForm.productIndex,
       paymentTermIndex,
       priceFromTable: tablePrice(itemForm.productIndex, paymentTermIndex)?.toFixed(2) === tableUnitPrice.toFixed(2),
@@ -363,7 +371,7 @@ export function useCalculator() {
     setHandlingRatePerTon(String(data.handlingRatePerTon));
   }
 
-  const showManualWeight = itemForm.productIndex === "";
+  const showManualWeight = itemForm.productIndex === "" || !products[Number(itemForm.productIndex)]?.weightKg;
 
   return {
     data,

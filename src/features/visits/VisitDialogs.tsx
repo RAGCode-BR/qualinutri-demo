@@ -155,7 +155,7 @@ export function RegisterVisitDialog({ context, customers, visit, draft, onClose,
   context: SellerContext;
   customers: CustomerSummary[];
   visit?: Visit;
-  /** Registro retomado depois de criar um orçamento na Calculadora. */
+  /** Registro retomado depois de criar uma venda na Calculadora. */
   draft?: VisitDraft;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -181,7 +181,7 @@ export function RegisterVisitDialog({ context, customers, visit, draft, onClose,
     if (!customerId || !closing) { setQuotes([]); return; }
     let active = true;
     listQuotes({ customer: customerId })
-      // Orçamento já vinculado continua visível mesmo se foi cancelado depois.
+      // Venda já vinculado continua visível mesmo se foi cancelado depois.
       .then((rows) => { if (active) setQuotes(rows.filter((quote) => quote.status !== "cancelled" || quote.id === visit?.quote_id)); })
       .catch(() => { if (active) setQuotes([]); });
     return () => { active = false; };
@@ -249,22 +249,22 @@ export function RegisterVisitDialog({ context, customers, visit, draft, onClose,
         </fieldset>
         {closing && (
           <div className="field visit-quote-field">
-            <label htmlFor="visitQuote">Orçamento do fechamento</label>
+            <label htmlFor="visitQuote">Venda do fechamento</label>
             <Select
               id="visitQuote"
               value={quoteId}
               disabled={!customerId}
               onChange={setQuoteId}
               options={[
-                { value: "", label: !customerId ? "Escolha o cliente primeiro" : quotes.length === 0 ? "Nenhum orçamento deste cliente" : "Sem orçamento vinculado" },
+                { value: "", label: !customerId ? "Escolha o cliente primeiro" : quotes.length === 0 ? "Nenhuma venda deste cliente" : "Sem venda vinculado" },
                 ...quotes.map((quote) => ({ value: quote.id, label: `#${quote.quote_number} · ${formatCurrency(Number(quote.grand_total))} · ${quoteStatusLabels[quote.status] ?? quote.status}` })),
               ]}
             />
             {customer && (
               <p className="field-hint">
-                Ainda não fez o orçamento?{" "}
-                <button type="button" className="link-button" disabled={saving} onClick={() => onCreateQuote(customer, { visitId: visit?.id ?? null, sellerId, customerId, propertyId, visitedDate, developed, types, nextAction, returnDate })}>Criar orçamento na Calculadora</button>
-                . O que você já preencheu aqui fica guardado: depois de salvar o orçamento, volte a Visitas para vincular.
+                Ainda não fez a venda?{" "}
+                <button type="button" className="link-button" disabled={saving} onClick={() => onCreateQuote(customer, { visitId: visit?.id ?? null, sellerId, customerId, propertyId, visitedDate, developed, types, nextAction, returnDate })}>Criar venda na Calculadora</button>
+                . O que você já preencheu aqui fica guardado: depois de salvar a venda, volte a Visitas para vincular.
               </p>
             )}
           </div>

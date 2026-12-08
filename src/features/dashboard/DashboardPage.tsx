@@ -234,7 +234,7 @@ export function DashboardPage() {
         )}
 
         <section className="dash-card">
-          <header className="dash-card-head"><h2>Funil de orçamentos</h2></header>
+          <header className="dash-card-head"><h2>Funil de vendas</h2></header>
           {realOnly ? <NoRealData compact /> : <>
           <ol className="funnel">
             {([

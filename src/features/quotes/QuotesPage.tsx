@@ -20,8 +20,8 @@ import { quoteStatusLabels } from "./quoteStatus";
 
 /** Próximo passo do andamento a partir da situação atual. */
 const nextStep: Partial<Record<string, { status: "issued" | "approved"; action: string; done: string }>> = {
-  draft: { status: "issued", action: "Marcar como enviado", done: "marcado como enviado" },
-  issued: { status: "approved", action: "Marcar como aprovado", done: "marcado como aprovado" },
+  draft: { status: "approved", action: "Confirmar venda", done: "confirmada" },
+  issued: { status: "approved", action: "Confirmar venda", done: "confirmada" },
 };
 
 /** Só rascunhos e enviados podem ser editados; aprovados ficam fechados. */
@@ -63,7 +63,7 @@ export function QuotesPage() {
   const request = useRef(0);
   const hasFilters = searchedNumber !== null || customerFilter !== "all";
 
-  /** O dono do orçamento ou o administrador mudam situação, editam e cancelam. */
+  /** O dono da venda ou o administrador mudam situação, editam e cancelam. */
   const canManage = (quote: SavedQuoteSummary) => isAdmin || quote.created_by === profile?.id;
 
   useEffect(() => {
@@ -93,7 +93,7 @@ export function QuotesPage() {
         if (current === request.current) setShipping(map);
       });
     } catch {
-      if (current === request.current) setLoadError("Não foi possível carregar os orçamentos.");
+      if (current === request.current) setLoadError("Não foi possível carregar as vendas.");
     } finally {
       if (current === request.current) setLoading(false);
     }
@@ -114,7 +114,7 @@ export function QuotesPage() {
       const [detail, sellerName] = await Promise.all([getQuote(quote.id), getQuoteSellerName(quote.id)]);
       setPrinting({ detail, sellerName, nonce: Date.now() });
     } catch {
-      setNotice(failure(`Não foi possível gerar o PDF do orçamento #${quote.quote_number}.`));
+      setNotice(failure(`Não foi possível gerar o PDF da venda #${quote.quote_number}.`));
     } finally {
       setPreparingPdfId(null);
     }
@@ -135,7 +135,7 @@ export function QuotesPage() {
   }
 
   function advance(quote: SavedQuoteSummary) {
-    if (quote.status === "issued") {
+    if (quote.status === "issued" || quote.status === "draft") {
       setConfirming({ kind: "approve", quote });
       return;
     }
@@ -143,14 +143,14 @@ export function QuotesPage() {
     if (!step) return;
     void run(async () => {
       await advanceQuoteStatus(quote.id, step.status);
-      return `Orçamento #${quote.quote_number} ${step.done}.`;
+      return `Venda #${quote.quote_number} ${step.done}.`;
     });
   }
 
   function duplicate(quote: SavedQuoteSummary) {
     void run(async () => {
       const saved = await duplicateQuote(quote.id);
-      return `Orçamento #${saved.quote_number} criado como rascunho, a partir do #${quote.quote_number}.`;
+      return `Venda #${saved.quote_number} criada como rascunho, a partir do #${quote.quote_number}.`;
     });
   }
 
@@ -160,15 +160,15 @@ export function QuotesPage() {
     if (kind === "approve") await advanceQuoteStatus(quote.id, "approved");
     else await cancelQuote(quote.id);
     setConfirming(null);
-    setNotice(success(kind === "approve" ? `Orçamento #${quote.quote_number} marcado como aprovado.` : `Orçamento #${quote.quote_number} cancelado.`));
+    setNotice(success(kind === "approve" ? `Venda #${quote.quote_number} confirmada.` : `Venda #${quote.quote_number} cancelada.`));
     await reload();
   }
 
   return <>
     <Notice notice={notice} />
-    <div className="quote-filters" role="search" aria-label="Buscar orçamentos">
+    <div className="quote-filters" role="search" aria-label="Buscar vendas">
       <div className="field">
-        <label htmlFor="quoteNumberSearch">Número do orçamento</label>
+        <label htmlFor="quoteNumberSearch">Número da venda</label>
         <input
           id="quoteNumberSearch"
           type="search"
@@ -197,11 +197,11 @@ export function QuotesPage() {
     </div>
 
     <Panel
-      title={hasFilters ? "Orçamentos encontrados" : "Orçamentos salvos"}
-      description={hasFilters ? "Até 50 orçamentos mais recentes que atendem à busca." : "Os 50 mais recentes. Use “Novo orçamento” para montar outro."}
+      title={hasFilters ? "Vendas encontradas" : "Vendas registradas"}
+      description={hasFilters ? "Até 50 vendas mais recentes que atendem à busca." : "Os 50 mais recentes. Use “Nova venda” para montar outro."}
       actions={<>
-        {!loading && !loadError && <span className="count-badge">{quotes.length} {quotes.length === 1 ? "orçamento" : "orçamentos"}</span>}
-        {canCreate && <button type="button" className="primary-button compact-button" onClick={() => navigate("calculator")}><FilePlus2 size={15} aria-hidden="true" />&nbsp;Novo orçamento</button>}
+        {!loading && !loadError && <span className="count-badge">{quotes.length} {quotes.length === 1 ? "venda" : "vendas"}</span>}
+        {canCreate && <button type="button" className="primary-button compact-button" onClick={() => navigate("calculator")}><FilePlus2 size={15} aria-hidden="true" />&nbsp;Nova venda</button>}
       </>}
       flush
     >
@@ -210,10 +210,10 @@ export function QuotesPage() {
           <p><strong>{loadError}</strong></p>
           <p><button type="button" className="link-button" onClick={() => void reload()}>Tentar novamente</button></p>
         </div>
-      ) : loading && quotes.length === 0 ? <p className="panel-loading">Carregando orçamentos…</p> : quotes.length === 0 ? (
+      ) : loading && quotes.length === 0 ? <p className="panel-loading">Carreganda vendas…</p> : quotes.length === 0 ? (
         hasFilters
-          ? <EmptyState title="Nenhum orçamento encontrado.">Confira o número digitado ou escolha outro cliente.</EmptyState>
-          : <EmptyState title="Nenhum orçamento salvo.">Monte um pedido na Calculadora e clique em “Salvar orçamento”.</EmptyState>
+          ? <EmptyState title="Nenhuma venda encontrada.">Confira o número digitado ou escolha outro cliente.</EmptyState>
+          : <EmptyState title="Nenhuma venda salva.">Monte uma venda na Calculadora e clique em “Salvar venda”.</EmptyState>
       ) : <ScrollableTable><table className={`data-table stack-table${loading ? " is-refreshing" : ""}`}>
         <thead><tr><th scope="col">Número</th><th scope="col">Cliente</th><th scope="col">Situação</th><th scope="col" className="numeric">Total</th><th scope="col" className="numeric">Criado em</th><th scope="col"><span className="sr-only">Ações</span></th></tr></thead>
         <tbody>{quotes.map((quote) => {
@@ -234,11 +234,11 @@ export function QuotesPage() {
             <td className="numeric strong" data-label="Total">{formatCurrency(Number(quote.grand_total))}</td>
             <td className="numeric" data-label="Criado em">{formatDate(quote.created_at)}</td>
             <td className="action-cell">
-              {step && <button type="button" className="row-button is-primary" disabled={busy} onClick={() => advance(quote)}>{step.action}<span className="sr-only"> orçamento {quote.quote_number}</span></button>}
-              {manageable && EDITABLE.has(quote.status) && <button type="button" className="row-button" disabled={busy} onClick={() => openQuoteForEditing(quote.id)}>Editar<span className="sr-only"> orçamento {quote.quote_number}</span></button>}
-              <button type="button" className="row-button" disabled={busy} onClick={() => duplicate(quote)}>Duplicar<span className="sr-only"> orçamento {quote.quote_number}</span></button>
-              {quote.status !== "cancelled" && <button type="button" className="row-button" disabled={preparingPdfId !== null} onClick={() => void exportPdf(quote)}>{preparingPdfId === quote.id ? "Gerando…" : "Exportar"}<span className="sr-only"> orçamento {quote.quote_number}</span></button>}
-              {manageable && quote.status !== "cancelled" && <button type="button" className="row-button is-danger" disabled={busy} onClick={() => setConfirming({ kind: "cancel", quote })}>Cancelar<span className="sr-only"> orçamento {quote.quote_number}</span></button>}
+              {step && <button type="button" className="row-button is-primary" disabled={busy} onClick={() => advance(quote)}>{step.action}<span className="sr-only"> venda {quote.quote_number}</span></button>}
+              {manageable && EDITABLE.has(quote.status) && <button type="button" className="row-button" disabled={busy} onClick={() => openQuoteForEditing(quote.id)}>Editar<span className="sr-only"> venda {quote.quote_number}</span></button>}
+              <button type="button" className="row-button" disabled={busy} onClick={() => duplicate(quote)}>Duplicar<span className="sr-only"> venda {quote.quote_number}</span></button>
+              {quote.status !== "cancelled" && <button type="button" className="row-button" disabled={preparingPdfId !== null} onClick={() => void exportPdf(quote)}>{preparingPdfId === quote.id ? "Gerando…" : "Ver / imprimir nota"}<span className="sr-only"> venda {quote.quote_number}</span></button>}
+              {manageable && quote.status !== "cancelled" && <button type="button" className="row-button is-danger" disabled={busy} onClick={() => setConfirming({ kind: "cancel", quote })}>Cancelar<span className="sr-only"> venda {quote.quote_number}</span></button>}
             </td>
           </tr>;
         })}</tbody>
@@ -249,9 +249,9 @@ export function QuotesPage() {
 
     {confirming?.kind === "approve" && (
       <ConfirmDialog
-        title={`Marcar o orçamento #${confirming.quote.quote_number} como aprovado?`}
-        description="Aprovado conta como venda nos relatórios e não pode mais ser editado. Para refazer depois, será preciso duplicar."
-        confirmLabel="Marcar como aprovado"
+        title={`Confirmar a venda #${confirming.quote.quote_number}?`}
+        description="A confirmação registra a venda e desconta os produtos com saldo cadastrado. Depois, a venda não pode ser editada; o cancelamento devolve o estoque."
+        confirmLabel="Confirmar venda"
         cancelLabel="Voltar"
         onConfirm={confirmAction}
         onClose={() => setConfirming(null)}
@@ -259,9 +259,9 @@ export function QuotesPage() {
     )}
     {confirming?.kind === "cancel" && (
       <ConfirmDialog
-        title={`Cancelar o orçamento #${confirming.quote.quote_number}?`}
-        description="O cancelamento é definitivo. O orçamento continua na lista como Cancelado, e você pode duplicá-lo se precisar refazer."
-        confirmLabel="Cancelar orçamento"
+        title={`Cancelar a venda #${confirming.quote.quote_number}?`}
+        description="O cancelamento é definitivo. O venda continua na lista como Cancelado, e você pode duplicá-lo se precisar refazer."
+        confirmLabel="Cancelar venda"
         cancelLabel="Voltar"
         danger
         onConfirm={confirmAction}

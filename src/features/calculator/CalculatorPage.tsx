@@ -39,7 +39,7 @@ export function CalculatorPage() {
     controller.setCustomer(customer);
   }
 
-  // Abrir orçamento salvo para edição (vindo da página Orçamentos).
+  // Abrir venda salva para edição (vindo da página Vendas).
   useEffect(() => {
     if (!pendingQuoteId) return;
     let active = true;
@@ -50,27 +50,27 @@ export function CalculatorPage() {
         if (!active) return;
         const { quote } = detail;
         if (quote.status !== "draft" && quote.status !== "issued") {
-          setNotice({ kind: "error", text: `O orçamento #${quote.quote_number} está ${(quoteStatusLabels[quote.status] ?? quote.status).toLowerCase()} e não pode mais ser editado. Para refazer, use “Duplicar”.` });
+          setNotice({ kind: "error", text: `O venda #${quote.quote_number} está ${(quoteStatusLabels[quote.status] ?? quote.status).toLowerCase()} e não pode mais ser editado. Para refazer, use “Duplicar”.` });
           return;
         }
         if (profile?.role !== "administrador" && quote.created_by !== profile?.id) {
-          setNotice({ kind: "error", text: "Você só pode editar os seus orçamentos. Para usar este como base, use “Duplicar”." });
+          setNotice({ kind: "error", text: "Você só pode editar os seus vendas. Para usar este como base, use “Duplicar”." });
           return;
         }
         if (hasWork) setPendingReplace({ kind: "quote", detail });
         else loadQuote(detail);
       })
-      .catch(() => { if (active) setNotice({ kind: "error", text: "Não foi possível abrir o orçamento para edição." }); })
+      .catch(() => { if (active) setNotice({ kind: "error", text: "Não foi possível abrir a venda para edição." }); })
       .finally(() => {
         if (!active) return;
         setLoadingQuote(false);
         clearPendingQuote();
       });
     return () => { active = false; };
-    // O carregamento depende só do orçamento pedido.
+    // O carregamento depende só da venda pedido.
   }, [pendingQuoteId]);
 
-  // Vindo de uma visita: começa um pedido novo já com o cliente escolhido.
+  // Vindo de uma visita: começa uma nova venda já com o cliente escolhido.
   useEffect(() => {
     if (!pendingCustomer) return;
     if (hasWork) setPendingReplace({ kind: "customer", customer: pendingCustomer });
@@ -79,25 +79,25 @@ export function CalculatorPage() {
     // Depende só do cliente pedido.
   }, [pendingCustomer]);
 
-  // Ao montar um pedido novo, a confirmação do salvamento anterior sai da tela.
+  // Ao montar uma nova venda, a confirmação do salvamento anterior sai da tela.
   useEffect(() => {
     if (controller.items.length > 0 && notice?.kind === "success") setNotice(null);
   }, [controller.items.length]);
 
   const itemCount = controller.items.length;
   const workDescription = editingQuote
-    ? `As alterações no orçamento #${editingQuote.number} que ainda não foram salvas serão perdidas.`
+    ? `As alterações na venda #${editingQuote.number} que ainda não foram salvas serão perdidas.`
     : `O pedido em montagem (${itemCount} ${itemCount === 1 ? "item" : "itens"}) será descartado.`;
 
   return (
     <div className="calculator-layout">
       <div className="calculator-work">
-        {loadingQuote && <p className="form-message page-notice" role="status">Abrindo orçamento…</p>}
+        {loadingQuote && <p className="form-message page-notice" role="status">Abrindo a venda…</p>}
         <Notice notice={notice} />
         {editingQuote ? (
           <div className="editing-banner" role="status">
             <div>
-              <strong>Editando o orçamento #{editingQuote.number}</strong>
+              <strong>Editando a venda #{editingQuote.number}</strong>
               <span>Situação: {quoteStatusLabels[editingQuote.status] ?? editingQuote.status}. Ao salvar, o mesmo número é atualizado com as alterações.</span>
             </div>
             <button type="button" className="secondary-button" onClick={() => setPendingReplace({ kind: "discard" })}>Descartar edição</button>
@@ -110,7 +110,7 @@ export function CalculatorPage() {
         <section className="panel form-section quote-notes-panel" aria-labelledby="quoteNotesTitle">
           <h2 className="panel-title" id="quoteNotesTitle">Observações <span className="panel-title-note">opcional</span></h2>
           <div className="field">
-            <label className="sr-only" htmlFor="quoteNotes">Observações do orçamento</label>
+            <label className="sr-only" htmlFor="quoteNotes">Observações da venda</label>
             <textarea
               id="quoteNotes"
               rows={3}
@@ -120,24 +120,24 @@ export function CalculatorPage() {
               value={controller.notes}
               onChange={(event) => controller.setNotes(event.target.value)}
             />
-            <p className="field-hint" id="quoteNotesHint">Saem no PDF do orçamento, para o cliente. {controller.notes.length}/{QUOTE_NOTES_MAX_LENGTH} caracteres.</p>
+            <p className="field-hint" id="quoteNotesHint">Saem no PDF da venda, para o cliente. {controller.notes.length}/{QUOTE_NOTES_MAX_LENGTH} caracteres.</p>
           </div>
         </section>
         <p className="muted calculator-note">O desconto incide sobre o preço de tabela, independente da condição de pagamento. Frete e chapa não têm desconto. Pedido mínimo: 1 tonelada.</p>
       </div>
-      <aside id="orderTicket" className="calculator-ticket" aria-label="Resumo do pedido">
+      <aside id="orderTicket" className="calculator-ticket" aria-label="Resumo da venda">
         <OrderSummary controller={controller} />
         <SaveQuotePanel
           controller={controller}
           onSaved={(text) => {
-            setNotice({ kind: "success", text: hasVisitDraft() ? `${text} Volte a Visitas para concluir o registro da visita e vincular este orçamento.` : text });
+            setNotice({ kind: "success", text: hasVisitDraft() ? `${text} Volte a Visitas para concluir o registro da visita e vincular este venda.` : text });
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />
       </aside>
       <div className="ticket-bar">
         <div>
-          <span>Total do pedido</span>
+          <span>Total da venda</span>
           <strong>{formatCurrency(controller.calculation.grandTotal)}</strong>
         </div>
         <a href="#orderTicket">Ver resumo</a>
@@ -145,20 +145,20 @@ export function CalculatorPage() {
 
       {pendingReplace?.kind === "quote" && (
         <ConfirmDialog
-          title={`Abrir o orçamento #${pendingReplace.detail.quote.quote_number}?`}
+          title={`Abrir a venda #${pendingReplace.detail.quote.quote_number}?`}
           description={workDescription}
-          confirmLabel="Abrir orçamento"
-          cancelLabel="Continuar no pedido atual"
+          confirmLabel="Abrir venda"
+          cancelLabel="Continuar na venda atual"
           onConfirm={() => { loadQuote(pendingReplace.detail); setPendingReplace(null); }}
           onClose={() => setPendingReplace(null)}
         />
       )}
       {pendingReplace?.kind === "customer" && (
         <ConfirmDialog
-          title={`Começar um orçamento para ${pendingReplace.customer.name}?`}
+          title={`Começar uma venda para ${pendingReplace.customer.name}?`}
           description={workDescription}
-          confirmLabel="Começar novo orçamento"
-          cancelLabel="Continuar no pedido atual"
+          confirmLabel="Começar nova venda"
+          cancelLabel="Continuar na venda atual"
           onConfirm={() => { startNewForCustomer(pendingReplace.customer); setPendingReplace(null); }}
           onClose={() => setPendingReplace(null)}
         />

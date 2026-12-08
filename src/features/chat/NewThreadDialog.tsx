@@ -45,7 +45,7 @@ export function NewThreadDialog({ onClose, onCreated }: { onClose: () => void; o
       let refCustomer: string | null = null;
       if (link.startsWith("q:")) {
         const quote = tables.quotes.find((item) => item.id === link.slice(2));
-        if (quote) { chatRef = { type: "quote", id: quote.id, label: `Orçamento #${quote.quote_number}` }; refCustomer = quote.customer_id; }
+        if (quote) { chatRef = { type: "quote", id: quote.id, label: `Venda #${quote.quote_number}` }; refCustomer = quote.customer_id; }
       } else if (link.startsWith("l:")) {
         const load = tables.loads.find((item) => item.id === link.slice(2));
         if (load) chatRef = { type: "load", id: load.id, label: `Carga #${load.load_number}` };
@@ -68,7 +68,7 @@ export function NewThreadDialog({ onClose, onCreated }: { onClose: () => void; o
         <div className="ck-dialog-body">
           <div className="chat-new-kinds" role="radiogroup" aria-label="Sobre o quê">
             <button type="button" role="radio" aria-checked={kind === "cliente"} onClick={() => setKind("cliente")}><Building2 size={20} aria-hidden="true" /><strong>Sobre um cliente</strong><small>Crédito, entrega, cadastro, negociação</small></button>
-            <button type="button" role="radio" aria-checked={kind === "assunto"} onClick={() => setKind("assunto")}><MessagesSquare size={20} aria-hidden="true" /><strong>Sobre um assunto</strong><small>Um orçamento, uma carga, um conserto…</small></button>
+            <button type="button" role="radio" aria-checked={kind === "assunto"} onClick={() => setKind("assunto")}><MessagesSquare size={20} aria-hidden="true" /><strong>Sobre um assunto</strong><small>Um venda, uma carga, um conserto…</small></button>
           </div>
 
           {kind === "cliente" ? (
@@ -92,7 +92,7 @@ export function NewThreadDialog({ onClose, onCreated }: { onClose: () => void; o
                 <label htmlFor="chat-new-link">Vincular a (opcional)</label>
                 <select id="chat-new-link" value={link} onChange={(event) => setLink(event.target.value)}>
                   <option value="">Sem vínculo</option>
-                  <optgroup label="Orçamentos">{quotes.map((quote) => <option key={quote.id} value={`q:${quote.id}`}>#{quote.quote_number} · {quote.customer_name_snapshot ?? "Sem cliente"}</option>)}</optgroup>
+                  <optgroup label="Vendas">{quotes.map((quote) => <option key={quote.id} value={`q:${quote.id}`}>#{quote.quote_number} · {quote.customer_name_snapshot ?? "Sem cliente"}</option>)}</optgroup>
                   <optgroup label="Cargas">{loads.map((load) => <option key={load.id} value={`l:${load.id}`}>Carga #{load.load_number} · {load.vehicle_name_snapshot}</option>)}</optgroup>
                 </select>
               </div>

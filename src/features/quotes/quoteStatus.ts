@@ -1,7 +1,7 @@
 export const quoteStatusLabels: Record<string, string> = {
   draft: "Rascunho",
-  issued: "Enviado",
-  approved: "Aprovado",
-  cancelled: "Cancelado",
+  issued: "Em aberto",
+  approved: "Confirmada",
+  cancelled: "Cancelada",
   expired: "Expirado",
 };

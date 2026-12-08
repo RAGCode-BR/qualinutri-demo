@@ -1,3 +1,4 @@
+import { deductSaleStock, restoreSaleStock } from "./saleStock";
 import type { QuoteSnapshot, QuoteSnapshotItem } from "../../types/quote";
 import { getDemoViewer } from "../app/session";
 import { snapshotToRows } from "../quotes/rows";
@@ -14,7 +15,7 @@ export type SavedQuoteDetail = { quote: QuoteRow; items: QuoteItemRow[] };
 export type QuoteFilters = { number?: number | null; customer?: "all" | "none" | string };
 
 export class QuoteServiceError extends Error {
-  constructor(message = "Não foi possível concluir a operação com o orçamento.") {
+  constructor(message = "Não foi possível concluir a operação com a venda.") {
     super(message);
     this.name = "QuoteServiceError";
   }
@@ -22,26 +23,26 @@ export class QuoteServiceError extends Error {
 
 function requireWriter() {
   const role = getDemoViewer().role;
-  if (role !== "administrador" && role !== "comercial") throw new QuoteServiceError("Seu perfil não pode salvar orçamentos.");
+  if (role !== "administrador" && role !== "comercial") throw new QuoteServiceError("Seu perfil não pode salvar vendas.");
 }
 
 function requireOwner(quote: QuoteRow) {
   const viewer = getDemoViewer();
   if (viewer.role !== "administrador" && quote.created_by !== viewer.id) {
-    throw new QuoteServiceError("Só quem criou o orçamento ou um administrador pode alterá-lo.");
+    throw new QuoteServiceError("Só quem criou a venda ou um administrador pode alterá-lo.");
   }
 }
 
 function findQuote(id: string): QuoteRow {
   const quote = db.read().quotes.find((item) => item.id === id);
-  if (!quote) throw new QuoteServiceError("Orçamento não encontrado ou indisponível.");
+  if (!quote) throw new QuoteServiceError("Venda não encontrado ou indisponível.");
   return quote;
 }
 
 function validateSnapshot(snapshot: QuoteSnapshot) {
-  if (snapshot.items.length === 0) throw new QuoteServiceError("Adicione ao menos um produto ao orçamento.");
+  if (snapshot.items.length === 0) throw new QuoteServiceError("Adicione ao menos um produto aa venda.");
   const sum = snapshot.items.reduce((total, item) => total + item.total, 0);
-  if (Math.abs(sum - snapshot.grandTotal) > 0.05) throw new QuoteServiceError("Os totais do orçamento não conferem. Revise os itens.");
+  if (Math.abs(sum - snapshot.grandTotal) > 0.05) throw new QuoteServiceError("Os totais da venda não conferem. Revise os itens.");
   if (snapshot.notes && snapshot.notes.length > 1000) throw new QuoteServiceError("As observações aceitam até 1.000 caracteres.");
 }
 
@@ -52,9 +53,13 @@ export async function createQuote(snapshot: QuoteSnapshot) {
   const id = newId();
   let quoteNumber = 0;
   db.write((tables) => {
-    tables.seq.quote += 1;
-    quoteNumber = tables.seq.quote;
-    const rows = snapshotToRows({ ...snapshot, status: "draft" }, { id, quoteNumber, createdAt: nowIso(), createdBy: getDemoViewer().id, itemId: () => newId() });
+    quoteNumber = tables.seq.quote + 1;
+    const rows = snapshotToRows({ ...snapshot, status: snapshot.status === "approved" ? "approved" : "draft" }, { id, quoteNumber, createdAt: nowIso(), createdBy: getDemoViewer().id, itemId: () => newId() });
+    if (rows.quote.status === "approved") {
+      deductSaleStock(tables, rows.quote, rows.items);
+      rows.quote.approved_at = nowIso();
+    }
+    tables.seq.quote = quoteNumber;
     tables.quotes.push(rows.quote);
     tables.quote_items.push(...rows.items);
   });
@@ -72,7 +77,7 @@ export async function updateQuote(id: string, snapshot: QuoteSnapshot) {
   validateSnapshot(snapshot);
   const current = findQuote(id);
   requireOwner(current);
-  if (current.status !== "draft" && current.status !== "issued") throw new QuoteServiceError("Só orçamentos em rascunho ou enviados podem ser editados.");
+  if (current.status !== "draft" && current.status !== "issued") throw new QuoteServiceError("Só vendas em rascunho ou enviados podem ser editados.");
   await simulateLatency(null);
   db.write((tables) => {
     const index = tables.quotes.findIndex((item) => item.id === id);
@@ -119,15 +124,19 @@ function inActiveLoad(id: string) {
 async function setQuoteStatus(id: string, status: "issued" | "approved" | "cancelled") {
   const quote = findQuote(id);
   requireOwner(quote);
+  const expectedStatus = quote.status;
   const allowed = status === "issued" ? quote.status === "draft"
-    : status === "approved" ? quote.status === "issued"
+    : status === "approved" ? quote.status === "issued" || quote.status === "draft"
     : quote.status === "draft" || quote.status === "issued" || quote.status === "approved";
-  if (!allowed) throw new QuoteServiceError("Esta mudança de situação não é permitida para o orçamento.");
-  if (status === "cancelled" && inActiveLoad(id)) throw new QuoteServiceError("O orçamento está numa carga e não pode ser cancelado.");
+  if (!allowed) throw new QuoteServiceError("Esta mudança de situação não é permitida para a venda.");
+  if (status === "cancelled" && inActiveLoad(id)) throw new QuoteServiceError("O venda está numa carga e não pode ser cancelado.");
   await simulateLatency(null);
   db.write((tables) => {
     const row = tables.quotes.find((item) => item.id === id);
     if (!row) return;
+    if (row.status !== expectedStatus || row.status === "cancelled") throw new QuoteServiceError("A venda já foi alterada. Atualize a lista.");
+    if (status === "approved") deductSaleStock(tables, row, tables.quote_items.filter(i=>i.quote_id===id));
+    if (status === "cancelled") restoreSaleStock(tables,row);
     const at = nowIso();
     row.status = status;
     row.updated_at = at;
@@ -148,7 +157,7 @@ export async function cancelQuote(id: string): Promise<void> {
 
 function itemRowToSnapshot(item: QuoteItemRow): QuoteSnapshotItem {
   return {
-    displayOrder: item.display_order, productId: item.product_id, paymentTermId: item.payment_term_id, discountRuleId: item.discount_rule_id,
+    unit: item.unit_snapshot ?? "SC", displayOrder: item.display_order, productId: item.product_id, paymentTermId: item.payment_term_id, discountRuleId: item.discount_rule_id,
     productName: item.product_name_snapshot, categoryName: item.category_name_snapshot, weightKg: Number(item.weight_kg_snapshot),
     paymentTerm: item.payment_term_snapshot, tableUnitPrice: Number(item.table_unit_price), quantity: item.quantity,
     lineDiscountPercentage: Number(item.line_discount_percentage), anticipatedDiscountPercentage: Number(item.anticipated_discount_percentage),

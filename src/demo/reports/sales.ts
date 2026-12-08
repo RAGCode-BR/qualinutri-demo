@@ -33,7 +33,7 @@ function quoteMatches(tables: DemoTables, quote: Quote, filters: ReportFilters) 
   return true;
 }
 
-/** Linhas vendidas = itens de orçamentos aprovados no período (mesma base do relatório de vendas original). */
+/** Linhas vendidas = itens de vendas confirmadas no período (mesma base do relatório de vendas original). */
 export function saleLines(tables: DemoTables, filters: ReportFilters): SaleLine[] {
   const lines: SaleLine[] = [];
   const quotes = tables.quotes.filter((quote) => quote.status === "approved" && inPeriod(quote.approved_at, filters) && quoteMatches(tables, quote, filters));
@@ -195,7 +195,7 @@ const salesSeller: ReportDef = {
   id: "vendas-vendedor",
   area: "vendas",
   title: "Desempenho por vendedor",
-  description: "Orçamentos feitos, aprovados, conversão, faturamento, ticket e descontos de cada vendedor.",
+  description: "Vendas criadas, aprovados, conversão, faturamento, ticket e descontos de cada vendedor.",
   filters: ["customer", "group", "product", "city"],
   run(tables, filters) {
     const lines = saleLines(tables, filters);
@@ -211,18 +211,18 @@ const salesSeller: ReportDef = {
     return {
       kpis: [
         { id: "sellers", label: "Vendedores ativos", value: rows.length, format: "number" },
-        { id: "created", label: "Orçamentos feitos", value: created.length, format: "number" },
+        { id: "created", label: "Vendas criadas", value: created.length, format: "number" },
         { id: "conv", label: "Conversão geral", value: created.length ? round2(created.filter((quote) => quote.status === "approved").length / created.length * 100) : 0, format: "percent" },
         { id: "discount", label: "Descontos concedidos", value: round2(sum(lines, (line) => line.discount)), format: "currency" },
       ],
       charts: [
         { kind: "bar", id: "revenue", title: "Faturamento por vendedor", format: "currency", items: rows.map((row) => ({ label: String(row.vendedor), value: Number(row.faturamento), drill: row._drill ?? null })) },
-        { kind: "bar", id: "conv", title: "Conversão de orçamentos (%)", format: "percent", items: rows.map((row) => ({ label: String(row.vendedor), value: Number(row.conversao), drill: row._drill ?? null })) },
+        { kind: "bar", id: "conv", title: "Conversão de vendas (%)", format: "percent", items: rows.map((row) => ({ label: String(row.vendedor), value: Number(row.conversao), drill: row._drill ?? null })) },
         { kind: "line", id: "time", title: "Faturamento no tempo", format: "currency", points: series(lines, filters, (line) => line.day, (line) => line.revenue) },
       ],
       table: {
         title: "Vendedores",
-        columns: [{ key: "vendedor", label: "Vendedor" }, { key: "criados", label: "Orçamentos", format: "number" }, { key: "aprovados", label: "Aprovados", format: "number" }, { key: "conversao", label: "Conversão", format: "percent" }, { key: "faturamento", label: "Faturamento", format: "currency" }, { key: "ticket", label: "Ticket médio", format: "currency" }, { key: "desconto", label: "Descontos", format: "currency" }],
+        columns: [{ key: "vendedor", label: "Vendedor" }, { key: "criados", label: "Vendas", format: "number" }, { key: "aprovados", label: "Aprovados", format: "number" }, { key: "conversao", label: "Conversão", format: "percent" }, { key: "faturamento", label: "Faturamento", format: "currency" }, { key: "ticket", label: "Ticket médio", format: "currency" }, { key: "desconto", label: "Descontos", format: "currency" }],
         rows,
       },
     };
@@ -269,8 +269,8 @@ const STATUS_LABEL: Record<string, string> = { draft: "Rascunho", issued: "Envia
 const quoteFunnel: ReportDef = {
   id: "funil",
   area: "vendas",
-  title: "Funil de orçamentos",
-  description: "Do rascunho ao aprovado: quantos orçamentos em cada etapa, conversão e tempo até fechar.",
+  title: "Funil de vendas",
+  description: "Do rascunho ao aprovado: quantos vendas em cada etapa, conversão e tempo até fechar.",
   filters: ["seller", "customer", "city", "status"],
   run(tables, filters) {
     const quotes = tables.quotes.filter((quote) => inPeriod(quote.created_at, filters) && quoteMatches(tables, quote, filters) && (!filters.status || quote.status === filters.status));
@@ -280,7 +280,7 @@ const quoteFunnel: ReportDef = {
     const rows: Row[] = [...quotes].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((quote) => ({ numero: `#${quote.quote_number}`, criado: localDay(quote.created_at), cliente: quote.customer_name_snapshot ?? "Sem cliente", vendedor: sellerName(tables, quote.created_by), situacao: STATUS_LABEL[quote.status] ?? quote.status, valor: Number(quote.grand_total), _drill: toQuote(quote.id) }));
     return {
       kpis: [
-        { id: "created", label: "Orçamentos criados", value: quotes.length, format: "number" },
+        { id: "created", label: "Vendas criadas", value: quotes.length, format: "number" },
         { id: "approved", label: "Aprovados", value: approved.length, format: "number", tone: "good" },
         { id: "conv", label: "Conversão", value: quotes.length ? round2(approved.length / quotes.length * 100) : 0, format: "percent" },
         { id: "days", label: "Dias até aprovar (média)", value: days.length ? round2(sum(days, (day) => day) / days.length) : 0, format: "days" },
@@ -294,13 +294,13 @@ const quoteFunnel: ReportDef = {
           { label: "Cancelados", value: quotes.filter((quote) => quote.status === "cancelled").length, drill: fd("status", "cancelled") },
         ] },
         { kind: "donut", id: "status", title: "Situação atual", format: "number", items: Object.entries(STATUS_LABEL).map(([status, label]) => ({ label, value: quotes.filter((quote) => quote.status === status).length, drill: fd("status", status) })).filter((item) => item.value > 0) },
-        { kind: "line", id: "created", title: "Orçamentos criados no tempo", format: "number", points: series(quotes, filters, (quote) => localDay(quote.created_at), () => 1) },
+        { kind: "line", id: "created", title: "Vendas criadas no tempo", format: "number", points: series(quotes, filters, (quote) => localDay(quote.created_at), () => 1) },
       ],
       table: {
-        title: "Orçamentos",
+        title: "Vendas",
         columns: [{ key: "numero", label: "Nº" }, { key: "criado", label: "Criado em", format: "date" }, { key: "cliente", label: "Cliente" }, { key: "vendedor", label: "Vendedor" }, { key: "situacao", label: "Situação" }, { key: "valor", label: "Valor", format: "currency" }],
         rows,
-        total: { numero: `${rows.length} orçamentos`, valor: round2(sum(rows, (row) => Number(row.valor))) },
+        total: { numero: `${rows.length} vendas`, valor: round2(sum(rows, (row) => Number(row.valor))) },
       },
     };
   },
@@ -414,7 +414,7 @@ const visits: ReportDef = {
   id: "visitas",
   area: "clientes",
   title: "Visitas a clientes",
-  description: "Visitas agendadas, realizadas e não realizadas por vendedor, e quantas viraram orçamento.",
+  description: "Visitas agendadas, realizadas e não realizadas por vendedor, e quantas viraram venda.",
   filters: ["seller", "customer", "status"],
   run(tables, filters) {
     const list = tables.visits.filter((visit) => inPeriod(visit.visited_date ?? visit.scheduled_date, filters) && (!filters.seller || visit.seller_id === filters.seller) && (!filters.customer || visit.customer_id === filters.customer) && (!filters.status || visit.status === filters.status));
@@ -425,7 +425,7 @@ const visits: ReportDef = {
         { id: "total", label: "Visitas", value: list.length, format: "number" },
         { id: "done", label: "Realizadas", value: done.length, format: "number", tone: "good" },
         { id: "rate", label: "Taxa de realização", value: list.length ? round2(done.length / list.length * 100) : 0, format: "percent" },
-        { id: "quotes", label: "Viraram orçamento", value: withQuote.length, format: "number" },
+        { id: "quotes", label: "Viraram venda", value: withQuote.length, format: "number" },
       ],
       charts: [
         { kind: "bar", id: "seller", title: "Visitas por vendedor", format: "number", items: [...groupBy(list, (visit) => visit.seller_id)].map(([id, items]) => ({ label: sellerName(tables, id), value: items.length, drill: fd("seller", id) })) },
@@ -434,7 +434,7 @@ const visits: ReportDef = {
       ],
       table: {
         title: "Visitas",
-        columns: [{ key: "data", label: "Data", format: "date" }, { key: "cliente", label: "Cliente" }, { key: "vendedor", label: "Vendedor" }, { key: "situacao", label: "Situação" }, { key: "tipos", label: "Tipo" }, { key: "orcamento", label: "Orçamento" }],
+        columns: [{ key: "data", label: "Data", format: "date" }, { key: "cliente", label: "Cliente" }, { key: "vendedor", label: "Vendedor" }, { key: "situacao", label: "Situação" }, { key: "tipos", label: "Tipo" }, { key: "orcamento", label: "Venda" }],
         rows: list.sort((a, b) => (b.visited_date ?? b.scheduled_date ?? "").localeCompare(a.visited_date ?? a.scheduled_date ?? "")).map((visit) => ({ data: (visit.visited_date ?? visit.scheduled_date ?? "").slice(0, 10), cliente: tables.customers.find((customer) => customer.id === visit.customer_id)?.legal_name ?? "—", vendedor: sellerName(tables, visit.seller_id), situacao: VISIT_STATUS[visit.status] ?? visit.status, tipos: visit.visit_types.join(", "), orcamento: visit.quote_id ? `#${tables.quotes.find((quote) => quote.id === visit.quote_id)?.quote_number ?? ""}` : "—", _drill: toCustomer(visit.customer_id) })),
       },
     };

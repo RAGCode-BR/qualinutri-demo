@@ -94,8 +94,8 @@ export function ReportsPage() {
         </>
       ) : <>
       <p className="report-scope">
-        Orçamentos aprovados entre {rangeError ? "…" : formatRange(range)}, pela data de aprovação. Valores dos produtos, sem frete e chapa.
-        {report?.scope === "own" && " Mostrando apenas os seus orçamentos."}
+        Vendas confirmadas entre {rangeError ? "…" : formatRange(range)}, pela data de aprovação. Valores dos produtos, sem frete e chapa.
+        {report?.scope === "own" && " Mostrando apenas os seus vendas."}
       </p>
 
       {error && <p className="auth-error page-notice" role="alert">{error}</p>}
@@ -124,7 +124,7 @@ export function ReportsPage() {
               <div className="panel">
                 <div className="empty-items report-empty">
                   <p><strong>Nenhuma venda aprovada neste período.</strong></p>
-                  <p>Os relatórios contam orçamentos marcados como aprovados na página Orçamentos.</p>
+                  <p>Os relatórios contam vendas marcados como aprovados na página Vendas.</p>
                 </div>
               </div>
             ) : (

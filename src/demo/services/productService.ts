@@ -51,7 +51,7 @@ function rebuild(catalog: DemoCatalog) {
 export async function updateProduct(productId: string, update: ProductUpdate): Promise<void> {
   requireAdmin(ProductServiceError);
   const name = update.name.trim();
-  if (!name || !(update.weightKg > 0) || update.prices.some((price) => !(price.unitPrice > 0))) {
+  if (!name || !Number.isFinite(update.weightKg) || update.weightKg < 0 || update.prices.some((price) => !Number.isFinite(price.unitPrice) || price.unitPrice < 0)) {
     throw new ProductServiceError("Não foi possível salvar o produto. Confira os valores e tente novamente.");
   }
   await simulateLatency(null);
@@ -75,6 +75,7 @@ export async function updateProduct(productId: string, update: ProductUpdate): P
 export async function deactivateProduct(productId: string): Promise<void> {
   requireAdmin(ProductServiceError);
   await simulateLatency(null);
+  if (db.read().quotes.some(q=>q.status !== "cancelled" && q.stock_deductions?.some(d=>d.id===productId))) throw new ProductServiceError("Este produto está em uma venda confirmada e precisa ser mantido para o controle de estoque.");
   let removed = "";
   db.write(({ catalog }) => {
     for (const key of ["rationProducts", "mineralProducts"] as const) {

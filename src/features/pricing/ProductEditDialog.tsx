@@ -28,7 +28,7 @@ export function ProductEditDialog({ product, paymentTermIds, paymentTermLabels, 
     const weightKg = Number.parseFloat(weight);
     const unitPrices = prices.map((price) => Number.parseFloat(price));
     if (!name.trim()) return setError("Informe o nome do produto.");
-    if (!(weightKg > 0)) return setError("O peso da saca deve ser maior que zero.");
+    if (!Number.isFinite(weightKg) || weightKg < 0) return setError("Informe um peso igual ou maior que zero.");
     if (unitPrices.some((price) => Number.isNaN(price) || price < 0)) return setError("Preencha todos os preços com valores iguais ou maiores que zero.");
 
     setSaving(true);
@@ -55,16 +55,16 @@ export function ProductEditDialog({ product, paymentTermIds, paymentTermLabels, 
             <input id="productName" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="productWeight">Peso da saca</label>
+            <label htmlFor="productWeight">Peso unitário</label>
             <div className="input-affix">
-              <input id="productWeight" type="number" min="0.001" step="0.001" required value={weight} onChange={(event) => setWeight(event.target.value)} />
+              <input id="productWeight" type="number" min="0" step="0.001" required value={weight} onChange={(event) => setWeight(event.target.value)} />
               <span aria-hidden="true">kg</span>
             </div>
           </div>
         </div>
 
         <fieldset className="price-fieldset">
-          <legend>Preço por saca, por prazo de pagamento</legend>
+          <legend>Preço por {product.unit ?? "SC"}, por prazo de pagamento</legend>
           <div className="form-grid compact">
             {paymentTermLabels.map((term, index) => (
               <div className="field" key={term}>
@@ -78,7 +78,7 @@ export function ProductEditDialog({ product, paymentTermIds, paymentTermLabels, 
           </div>
         </fieldset>
 
-        <p className="field-hint">A alteração vale para a tabela de preços vigente e fica registrada no histórico. Orçamentos já salvos não mudam.</p>
+        <p className="field-hint">A alteração vale para a tabela de preços vigente e fica registrada no histórico. Vendas já salvas não mudam.</p>
         {error && <p className="auth-error" role="alert">{error}</p>}
 
         <div className="dialog-actions">

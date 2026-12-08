@@ -370,7 +370,7 @@ export function UpdatesPage() {
       {confirming && proposal && (
         <Dialog
           title={`Aplicar ${selectedCount} ${selectedCount === 1 ? "alteração" : "alterações"}?`}
-          description="Os novos valores passam a valer na hora para todos os usuários. Orçamentos já salvos não mudam. Tudo é gravado de uma vez: se algo der errado, nada é alterado."
+          description="Os novos valores passam a valer na hora para todos os usuários. Vendas já salvas não mudam. Tudo é gravado de uma vez: se algo der errado, nada é alterado."
           size="small"
           onClose={() => { if (!applying) setConfirming(false); }}
         >

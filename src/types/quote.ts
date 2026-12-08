@@ -2,6 +2,7 @@ export type QuoteStatus = "draft" | "issued" | "approved" | "cancelled" | "expir
 
 export type QuoteSnapshotItem = {
   displayOrder: number;
+  unit?: string;
   productId: string | null;
   paymentTermId: string | null;
   discountRuleId: string | null;

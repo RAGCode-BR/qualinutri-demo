@@ -200,7 +200,7 @@ function ChatRoom({ thread, compact, showContext, onToggleContext, onBack, onExp
     setPreview({ url: placeholderSvg(attachment.name, seed), type: "image/svg+xml" });
   }
 
-  /** "#1139" no texto vira um atalho para o PDF do orçamento. */
+  /** "#1139" no texto vira um atalho para o PDF da venda. */
   function renderText(body: string) {
     const parts = body.split(/(#\d{3,5})/g);
     return parts.map((part, index) => {
@@ -274,14 +274,14 @@ function ChatRoom({ thread, compact, showContext, onToggleContext, onBack, onExp
         <div className="chat-composer-row">
           <button type="button" className="chat-icon-button" onClick={() => fileInput.current?.click()} aria-label="Anexar arquivo" title="Anexar (ou arraste para a conversa)"><Paperclip size={18} aria-hidden="true" /></button>
           <input ref={fileInput} type="file" multiple hidden accept="image/*,application/pdf,audio/*" onChange={(event) => { if (event.target.files?.length) setFiles((current) => [...current, ...Array.from(event.target.files!)]); event.target.value = ""; }} />
-          <textarea rows={1} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={onKey} placeholder="Escreva uma mensagem… (#número cita um orçamento)" aria-label="Mensagem" />
+          <textarea rows={1} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={onKey} placeholder="Escreva uma mensagem… (#número cita uma venda)" aria-label="Mensagem" />
           <button type="button" className="primary-button chat-send" disabled={sending || (!text.trim() && files.length === 0)} onClick={() => void send()} aria-label="Enviar"><Send size={17} aria-hidden="true" /></button>
         </div>
       </footer>
 
       {preview && <Lightbox url={preview.url} type={preview.type} onClose={() => setPreview(null)} />}
       {quoteDoc && (
-        <DocViewer title={`Orçamento nº ${tables.quotes.find((item) => item.id === quoteDoc)?.quote_number ?? ""}`} onClose={() => setQuoteDoc(null)}>
+        <DocViewer title={`Venda nº ${tables.quotes.find((item) => item.id === quoteDoc)?.quote_number ?? ""}`} onClose={() => setQuoteDoc(null)}>
           <QuoteDocument tables={tables} quoteId={quoteDoc} />
         </DocViewer>
       )}
@@ -318,11 +318,11 @@ function ChatContext({ thread }: { thread: ChatThread }) {
               <div><dt>Em atraso</dt><dd className={score.lateAmount > 0 ? "is-bad" : undefined}>{money(score.lateAmount)}</dd></div>
               <div><dt>Pedidos aprovados</dt><dd>{approved.length}</dd></div>
               <div><dt>Total comprado</dt><dd>{money(total)}</dd></div>
-              {lastQuote && <div><dt>Último orçamento</dt><dd>#{lastQuote.quote_number}</dd></div>}
+              {lastQuote && <div><dt>Última venda</dt><dd>#{lastQuote.quote_number}</dd></div>}
             </dl>
             <div className="chat-context-actions">
               {canAccessTab("credit", profile) && <button type="button" className="secondary-button compact-secondary" onClick={() => { requestCreditCustomer(customer.id); navigate("credit"); }}><UserRound size={15} aria-hidden="true" />&nbsp;Abrir cliente 360°</button>}
-              {canAccessTab("calculator", profile) && <button type="button" className="secondary-button compact-secondary" onClick={() => openCalculatorForCustomer({ id: customer.id, name: customer.legal_name, document: customer.document })}><FileText size={15} aria-hidden="true" />&nbsp;Novo orçamento</button>}
+              {canAccessTab("calculator", profile) && <button type="button" className="secondary-button compact-secondary" onClick={() => openCalculatorForCustomer({ id: customer.id, name: customer.legal_name, document: customer.document })}><FileText size={15} aria-hidden="true" />&nbsp;Nova venda</button>}
             </div>
           </section>
         );
@@ -333,7 +333,7 @@ function ChatContext({ thread }: { thread: ChatThread }) {
           <p className="drawer-kicker">Vinculado a</p>
           <h3>{thread.ref.label}</h3>
           <div className="chat-context-actions">
-            {thread.ref.type === "quote" && <button type="button" className="secondary-button compact-secondary" onClick={() => setDoc("quote")}><FileText size={15} aria-hidden="true" />&nbsp;Ver PDF do orçamento</button>}
+            {thread.ref.type === "quote" && <button type="button" className="secondary-button compact-secondary" onClick={() => setDoc("quote")}><FileText size={15} aria-hidden="true" />&nbsp;Ver PDF da venda</button>}
             {thread.ref.type === "load" && <>
               <button type="button" className="secondary-button compact-secondary" onClick={() => setDoc("load-3d")}><Boxes size={15} aria-hidden="true" />&nbsp;Ver carga em 3D</button>
               <button type="button" className="secondary-button compact-secondary" onClick={() => setDoc("load-docs")}><Truck size={15} aria-hidden="true" />&nbsp;Romaneio e fichas</button>

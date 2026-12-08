@@ -31,12 +31,11 @@ test("createQuote aparece em listQuotes com número novo", async () => {
 test("fluxo de situação", async () => {
   const quotes = await import("../../src/demo/services/quoteService");
   const saved = await quotes.createQuote(await snapshotFor(null));
-  await expect(quotes.advanceQuoteStatus(saved.id, "approved")).rejects.toThrow();
-  await quotes.advanceQuoteStatus(saved.id, "issued");
+
   await quotes.advanceQuoteStatus(saved.id, "approved");
   const { quote } = await quotes.getQuote(saved.id);
   expect(quote.status).toBe("approved");
-  expect(quote.issued_at).not.toBeNull();
+  expect(quote.issued_at).toBeNull();
   expect(quote.approved_at).not.toBeNull();
   await expect(quotes.updateQuote(saved.id, await snapshotFor(null))).rejects.toThrow();
   await quotes.cancelQuote(saved.id);
@@ -73,4 +72,26 @@ test("cliente duplicado e listagem", async () => {
   expect((await customers.listCustomers()).some((c) => c.id === created.id)).toBe(true);
   await customers.deactivateCustomer(created.id);
   expect((await customers.listCustomers()).some((c) => c.id === created.id)).toBe(false);
+});
+
+test("venda confirmada preserva unidade, baixa saldo e duplicação não baixa novamente", async () => {
+  const { db } = await import('../../src/demo/store/db');
+  const { mergeStockCatalog } = await import('../../src/features/products/stockCatalog');
+  const service = await import('../../src/demo/services/quoteService');
+  db.write(t=>mergeStockCatalog(t.catalog,[{code:'990001',name:'Produto teste',unit:'KG',stock:5,cost:1,totalCost:5,price:2,totalPrice:10}]));
+  const snapshot=await snapshotFor('cliente-teste');
+  snapshot.status='approved';snapshot.items[0]={...snapshot.items[0],productId:'stock:990001',unit:'KG',quantity:1.5,weightKg:1,tableUnitPrice:2,finalUnitPrice:2,productSubtotal:3,total:3};snapshot.grandTotal=3;snapshot.productSubtotal=3;
+  const saved=await service.createQuote(snapshot);
+  expect((await service.getQuote(saved.id)).quote.status).toBe('approved');
+  expect((await service.getQuote(saved.id)).items[0].unit_snapshot).toBe('KG');
+  expect(db.read().catalog.products.find(p=>p.code==='990001')!.inventory!.stock).toBe(3.5);
+  const duplicate=await service.duplicateQuote(saved.id);
+  expect((await service.getQuote(duplicate.id)).items[0].unit_snapshot).toBe('KG');
+  expect(db.read().catalog.products.find(p=>p.code==='990001')!.inventory!.stock).toBe(3.5);
+  await service.cancelQuote(saved.id);
+  expect(db.read().catalog.products.find(p=>p.code==='990001')!.inventory!.stock).toBe(5);
+  const before=db.read().seq.quote;
+  snapshot.items[0].quantity=10;
+  await expect(service.createQuote(snapshot)).rejects.toThrow('insuficiente');
+  expect(db.read().seq.quote).toBe(before);
 });

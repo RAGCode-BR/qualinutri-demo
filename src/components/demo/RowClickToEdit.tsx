@@ -16,7 +16,7 @@ export function editButtonOf(row: Element): HTMLButtonElement | null {
 
 /**
  * Em todas as telas: clicar em qualquer ponto de uma linha (ou cartão) abre a edição,
- * acionando o botão "Editar" da própria linha. Orçamentos e Logística têm regra própria.
+ * acionando o botão "Editar" da própria linha. Vendas e Logística têm regra própria.
  * Nenhuma tela original é alterada.
  */
 export function RowClickToEdit() {

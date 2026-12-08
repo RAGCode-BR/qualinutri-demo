@@ -16,7 +16,7 @@ function formatPrice(value: number) {
 export function ProductPriceTable({ products, label, onEdit, onDelete }: ProductPriceTableProps) {
   const { data: { paymentTermLabels } } = useCommercialData();
   const editable = Boolean(onEdit || onDelete);
-  const columnCount = paymentTermLabels.length + 2 + (editable ? 1 : 0);
+  const columnCount = paymentTermLabels.length + 4 + (editable ? 1 : 0);
   let currentGroup = "";
 
   return (
@@ -25,20 +25,20 @@ export function ProductPriceTable({ products, label, onEdit, onDelete }: Product
         <thead>
           <tr>
             <th scope="col">Produto</th>
-            <th scope="col" className="numeric">Peso (kg)</th>
+            <th scope="col">Unidade</th><th scope="col" className="numeric">Estoque</th><th scope="col" className="numeric">Peso unitário (kg)</th>
             {paymentTermLabels.map((term) => <th scope="col" className="numeric" key={term}>{term}</th>)}
             {editable && <th scope="col"><span className="sr-only">Ações</span></th>}
           </tr>
         </thead>
         <tbody>
-          {products.map((product) => {
+          {products.map((product, productIndex) => {
             const showGroup = product.group !== currentGroup;
             currentGroup = product.group;
             return [
-              showGroup ? <tr className="table-group" key={`${product.group}-group`}><th scope="rowgroup" colSpan={columnCount}>{product.group}</th></tr> : null,
+              showGroup ? <tr className="table-group" key={`${product.group}-${productIndex}-group`}><th scope="rowgroup" colSpan={columnCount}>{product.group}</th></tr> : null,
               <tr key={product.id ?? product.name}>
-                <td className="cell-primary">{product.name}</td>
-                <td className="numeric" data-label="Peso (kg)">{product.weightKg}</td>
+                <td className="cell-primary">{product.code && <small>{product.code} · </small>}{product.name}</td>
+                <td data-label="Unidade">{product.unit ?? "SC"}</td><td className="numeric" data-label="Estoque">{product.inventory?.stock.toLocaleString("pt-BR") ?? "Não informado"}</td><td className="numeric" data-label="Peso (kg)">{product.weightKg || "Não informado"}</td>
                 {product.prices.map((price, index) => <td className="numeric" data-label={paymentTermLabels[index]} key={`${product.name}-${index}`}>{formatPrice(price)}</td>)}
                 {editable && (
                   <td className="action-cell">

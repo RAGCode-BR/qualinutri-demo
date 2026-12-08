@@ -6,6 +6,7 @@ import { hasPaymentModeChoice, type PaymentMode } from "../payment/paymentTerm";
 
 export type QuoteSourceItem = {
   name: string;
+  unit?: string;
   productIndex: string;
   paymentTermIndex: string;
   tableUnitPrice: number;
@@ -78,6 +79,7 @@ export function createQuoteSnapshot(input: CreateQuoteSnapshotInput): QuoteSnaps
 
       return {
         displayOrder: index,
+        unit: item.unit ?? product?.unit ?? "SC",
         productId: product?.id ?? null,
         paymentTermId: item.paymentTermIndex === "" ? null : input.catalog?.paymentTermIds?.[Number(item.paymentTermIndex)] ?? null,
         discountRuleId: discountLine?.id ?? null,

@@ -49,7 +49,7 @@ function DiscountFormDialog({ line, onClose, onSaved }: { line?: EditableLine; o
             <span aria-hidden="true">%</span>
           </div>
         </div>
-        <p className="field-hint">Vale para novos itens na Calculadora. Orçamentos já salvos não mudam.</p>
+        <p className="field-hint">Vale para novos itens na Calculadora. Vendas já salvas não mudam.</p>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="secondary-button" disabled={saving} onClick={onClose}>Cancelar</button>
@@ -169,7 +169,7 @@ export function DiscountsPage() {
       {deleting && (
         <Dialog
           title={`Excluir ${deleting.name}?`}
-          description="A linha sai desta tabela e da Calculadora. Orçamentos já salvos continuam com o desconto original."
+          description="A linha sai desta tabela e da Calculadora. Vendas já salvas continuam com o desconto original."
           size="small"
           onClose={() => { if (!deletingBusy) setDeleting(null); }}
         >

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { CalculatorController } from "./useCalculator";
 import { FreightForm } from "./FreightForm";
 import { Select } from "../../components/Select";
-import { BAG_WEIGHTS_KG } from "../../domain/order/orderWeight";
+
 import { describePaymentTerm, paymentModeLabels, type PaymentMode } from "../../domain/payment/paymentTerm";
 
 type CalculatorFormProps = {
@@ -13,6 +13,8 @@ type CalculatorFormProps = {
 
 export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps) {
   const { itemForm } = controller;
+  const selectedProduct = controller.data.products[Number(itemForm.productIndex)];
+  const unit = itemForm.productIndex === "" ? "SC" : selectedProduct?.unit ?? "SC";
   const { discountLines, paymentTermLabels, products } = controller.data;
   // A linha personalizada é a que não tem percentual fixo.
   const selectedLine = itemForm.discountLineIndex === "" ? undefined : discountLines[Number(itemForm.discountLineIndex)];
@@ -29,14 +31,16 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
           <label htmlFor="product">Produto</label>
           <Select
             id="product"
+            searchable
             aria-describedby="productHint"
             value={itemForm.productIndex}
             onChange={controller.changeProduct}
             options={[
               { value: "", label: "Informar preço manualmente" },
-              ...products.map((product, index) => ({ value: String(index), label: `${product.name} (${product.group})` })),
+              ...products.map((product, index) => ({ value: String(index), label: `${product.code ? product.code + " · " : ""}${product.name} · ${product.unit ?? "SC"}` })),
             ]}
           />
+          {selectedProduct?.inventory && itemForm.productIndex !== "" && <p className="field-hint">Estoque: {selectedProduct.inventory.stock.toLocaleString("pt-BR")} {unit}. {selectedProduct.inventory.price === 0 && "Sem preço cadastrado: informe o valor de venda."}</p>}
           <p className="field-hint" id="productHint">Opcional. Ao escolher um produto, o preço e o peso são preenchidos. O preço segue o prazo escolhido em Pagamento (à vista, enquanto o prazo não é escolhido).</p>
         </div>
 
@@ -46,7 +50,7 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
             <div className="input-affix">
               <span aria-hidden="true">R$</span>
               <input id="tablePrice" name="tablePrice" aria-invalid={controller.itemError?.field === "tablePrice" || undefined} aria-describedby={controller.itemError?.field === "tablePrice" ? "itemError" : undefined} type="number" min="0" step="0.01" placeholder="0,00" value={itemForm.tableUnitPrice} onChange={(event) => controller.changeItemField("tableUnitPrice", event.target.value)} />
-              <span aria-hidden="true">/saca</span>
+              <span aria-hidden="true">/{unit}</span>
             </div>
           </div>
           <div className="field">
@@ -73,27 +77,15 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
           <div className="field">
             <label htmlFor="quantity">Quantidade</label>
             <div className="input-affix">
-              <input id="quantity" name="quantity" aria-invalid={controller.itemError?.field === "quantity" || undefined} aria-describedby={controller.itemError?.field === "quantity" ? "itemError" : undefined} type="number" min="1" step="1" value={itemForm.quantity} onChange={(event) => controller.changeItemField("quantity", event.target.value)} />
-              <span aria-hidden="true">sacas</span>
+              <input id="quantity" name="quantity" aria-invalid={controller.itemError?.field === "quantity" || undefined} aria-describedby={controller.itemError?.field === "quantity" ? "itemError" : undefined} type="number" min={["KG","LT"].includes(unit) ? "0.001" : "1"} step={["KG","LT"].includes(unit) ? "any" : "1"} value={itemForm.quantity} onChange={(event) => controller.changeItemField("quantity", event.target.value)} />
+              <span aria-hidden="true">{unit}</span>
             </div>
           </div>
           {controller.showManualWeight && (
             <div className="field">
-              <label htmlFor="bagWeight">Peso da saca</label>
-              <Select
-                id="bagWeight"
-                value={itemForm.bagWeightKg}
-                onChange={(value) => controller.changeItemField("bagWeightKg", value)}
-                placeholder="Escolha o peso"
-                aria-describedby={controller.itemError?.field === "bagWeight" ? "itemError" : undefined}
-                options={[
-                  { value: "", label: "Escolha o peso" },
-                  // Peso diferente vindo de um orçamento antigo continua disponível ao editar.
-                  ...(itemForm.bagWeightKg && !BAG_WEIGHTS_KG.some((weight) => String(weight) === itemForm.bagWeightKg)
-                    ? [{ value: itemForm.bagWeightKg, label: `${itemForm.bagWeightKg.replace(".", ",")} kg` }] : []),
-                  ...BAG_WEIGHTS_KG.map((weight) => ({ value: String(weight), label: `${weight} kg` })),
-                ]}
-              />
+              <label htmlFor="bagWeight">Peso por {unit} (kg)</label>
+              <input id="bagWeight" type="number" min="0" step="any" value={itemForm.bagWeightKg} onChange={e=>controller.changeItemField("bagWeightKg",e.target.value)} />
+              <p className="field-hint">Se não informado no cadastro, preencha para calcular frete e chapa.</p>
             </div>
           )}
         </div>
@@ -101,7 +93,7 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
         {controller.itemError && <p className="field-error item-error" id="itemError" role="alert">{controller.itemError.message}</p>}
         <div className="form-actions">
           <button id="addItemButton" type="submit" className="primary-button">
-            {editing ? "Salvar alterações do produto" : "Adicionar ao pedido"}
+            {editing ? "Salvar alterações do produto" : "Adicionar à venda"}
           </button>
           {editing && (
             <button type="button" className="secondary-button" onClick={controller.cancelEditing}>Cancelar edição</button>
@@ -128,8 +120,8 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
           />
           <p className="field-hint" id="paymentTermHint">
             {controller.paymentTermIndex === "" && controller.items.length > 0
-              ? "Os preços estão à vista. Escolha o prazo combinado com o cliente: os preços da tabela se ajustam e o orçamento só salva com o prazo escolhido."
-              : "Vale para todos os produtos do orçamento. Ao trocar, os preços da tabela se ajustam; preços digitados à mão não mudam."}
+              ? "Os preços estão à vista. Escolha o prazo combinado com o cliente: os preços da tabela se ajustam e a venda só salva com o prazo escolhido."
+              : "Vale para todos os produtos da venda. Ao trocar, os preços da tabela se ajustam; preços digitados à mão não mudam."}
           </p>
         </div>
         {controller.needsPaymentMode && (
@@ -150,7 +142,7 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
               ))}
             </div>
             <p className="field-hint" id="paymentModeHint">
-              {describePaymentTerm(termLabel, "installments")} · {describePaymentTerm(termLabel, "single")}. Mesmo preço nas duas formas; sai no PDF do orçamento.
+              {describePaymentTerm(termLabel, "installments")} · {describePaymentTerm(termLabel, "single")}. Mesmo preço nas duas formas; sai no PDF da venda.
             </p>
           </div>
         )}

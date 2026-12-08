@@ -13,6 +13,9 @@ export type DiscountLine = {
 };
 
 export type Product = {
+  code?: string;
+  unit?: string;
+  inventory?: import("../features/products/stockReport").StockProduct & { importedAt: string };
   /** Presente apenas quando o catálogo vem do Supabase. */
   id?: string;
   group: string;

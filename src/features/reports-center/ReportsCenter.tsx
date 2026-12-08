@@ -383,7 +383,7 @@ function ReportView({ report: suppliedReport, onBack, onOpen }: { report: Report
           </div>
         </Sheet>
       )}
-      {quoteId && <DocViewer title={`Orçamento nº ${tables.quotes.find((quote) => quote.id === quoteId)?.quote_number ?? ""}`} onClose={() => setQuoteId(null)}><QuoteDocument tables={tables} quoteId={quoteId} /></DocViewer>}
+      {quoteId && <DocViewer title={`Venda nº ${tables.quotes.find((quote) => quote.id === quoteId)?.quote_number ?? ""}`} onClose={() => setQuoteId(null)}><QuoteDocument tables={tables} quoteId={quoteId} /></DocViewer>}
       {loadId && <LoadViewer3D loadId={loadId} onClose={() => setLoadId(null)} />}
       {printing && (
         <DocViewer

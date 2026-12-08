@@ -4,7 +4,7 @@ import type { UserProfile } from "../../types/auth";
 import type { ChecklistTables } from "../checklist/types";
 import type { ErpTables, Settlement } from "../erp/types";
 
-export type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+export type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"] & (T extends "quote_items" ? { unit_snapshot?: string } : T extends "quotes" ? { stock_deductions?: { id: string; quantity: number }[] } : {});
 
 export type DemoCatalog = CommercialData & {
   anticipatedPercentage: number;

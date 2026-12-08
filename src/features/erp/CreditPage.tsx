@@ -110,7 +110,7 @@ function Customer360({ customerId }: { customerId: string }) {
           </div>
         </div>
         <div className="credit-actions">
-          <button type="button" className="primary-button compact-button" onClick={() => openCalculatorForCustomer({ id: customer.id, name: customer.legal_name, document: customer.document })}><FilePlus2 size={15} aria-hidden="true" />&nbsp;Novo orçamento</button>
+          <button type="button" className="primary-button compact-button" onClick={() => openCalculatorForCustomer({ id: customer.id, name: customer.legal_name, document: customer.document })}><FilePlus2 size={15} aria-hidden="true" />&nbsp;Nova venda</button>
           <button type="button" className="secondary-button compact-secondary" onClick={() => setAgRisk(true)}>Consultar AG Risk</button>
           <button type="button" className="secondary-button compact-secondary" onClick={() => void requestApproval({ kind: "credito", title: `Revisar crédito: ${customer.legal_name}`, detail: `Score ${score.score}; em aberto ${money(score.openAmount)}.` }).then(() => setNotice("Pedido enviado para a gestão aprovar."))}>Pedir aprovação de crédito</button>
         </div>

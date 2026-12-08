@@ -557,7 +557,7 @@ function Receivables() {
           <h2>Contas a receber · extrato por cliente</h2>
           {!showForm && <button type="button" className="primary-button compact-button" onClick={() => { setShowForm(true); setNotice(""); }}><Plus size={15} aria-hidden="true" />&nbsp;Nova conta a receber</button>}
         </header>
-        <p className="muted">As parcelas dos orçamentos aprovados entram aqui sozinhas. Use “Nova conta a receber” para o que não passa por orçamento: venda de sucata, aluguel, reembolso. Boletos descontados no banco aparecem em outra cor.</p>
+        <p className="muted">As parcelas dos vendas confirmadas entram aqui sozinhas. Use “Nova conta a receber” para o que não passa por venda: venda de sucata, aluguel, reembolso. Boletos descontados no banco aparecem em outra cor.</p>
         <div className="fin-toolbar">
           <div className="segmented-glass ck-seg" role="radiogroup" aria-label="Situação">
             {([["late", "Vencidos"], ["week", "Próximos 7 dias"], ["open", "A vencer"], ["discounted", "Antecipados"], ["paid", "Recebidos"], ["all", "Todos"]] as const).map(([id, text]) => <button key={id} type="button" role="radio" aria-checked={filter === id} onClick={() => setFilter(id)}>{text}</button>)}

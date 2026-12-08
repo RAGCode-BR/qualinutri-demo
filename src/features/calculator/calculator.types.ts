@@ -2,6 +2,7 @@ import type { CurrentOrderItem, LoadType } from "../../domain";
 
 export type OrderItem = CurrentOrderItem & {
   id: number;
+  unit?: string;
   productIndex: string;
   /** Prazo do orçamento no momento em que o item foi gravado (é o mesmo para todos). */
   paymentTermIndex: string;

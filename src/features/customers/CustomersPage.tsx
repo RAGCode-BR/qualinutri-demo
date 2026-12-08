@@ -160,7 +160,7 @@ export function CustomersPage() {
     {deactivating && (
       <Dialog
         title={`Desativar ${deactivating.legal_name}?`}
-        description="O cliente sai da lista e não aparece mais para novos orçamentos. Orçamentos já salvos não mudam."
+        description="O cliente sai da lista e não aparece mais para novas vendas. Vendas já salvas não mudam."
         size="small"
         onClose={() => { if (!deactivatingBusy) setDeactivating(null); }}
       >

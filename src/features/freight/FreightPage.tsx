@@ -118,7 +118,7 @@ function FreightZoneDialog({ editing, onClose, onSaved }: { editing: Editing; on
             ))}
           </div>
         </fieldset>
-        <p className="field-hint">Vale para novos cálculos na Calculadora. Orçamentos já salvos não mudam.</p>
+        <p className="field-hint">Vale para novos cálculos na Calculadora. Vendas já salvas não mudam.</p>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="secondary-button" disabled={saving} onClick={onClose}>Cancelar</button>
@@ -291,7 +291,7 @@ export function FreightPage() {
       {deleting && (
         <Dialog
           title={`Excluir ${deleting.label}?`}
-          description={`A ${deleting.table === "juara" ? "faixa" : "cidade"} sai desta tabela e da Calculadora. Orçamentos já salvos continuam com o frete original.`}
+          description={`A ${deleting.table === "juara" ? "faixa" : "cidade"} sai desta tabela e da Calculadora. Vendas já salvas continuam com o frete original.`}
           size="small"
           onClose={() => { if (!deletingBusy) setDeleting(null); }}
         >

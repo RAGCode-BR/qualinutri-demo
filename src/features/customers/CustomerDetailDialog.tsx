@@ -18,7 +18,7 @@ const formatDate = (value: string | null) => value ? value.split("-").reverse().
 
 type PropertyDraft = { id?: string; name: string; city: string; state: string };
 
-/** Ficha do cliente: propriedades, visitas e orçamentos. */
+/** Ficha do cliente: propriedades, visitas e vendas. */
 export function CustomerDetailDialog({ customer, onClose }: { customer: Customer; onClose: () => void }) {
   const { profile } = useAuth();
   const [properties, setProperties] = useState<CustomerProperty[]>([]);
@@ -201,8 +201,8 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
       </section>
 
       <section className="detail-section" aria-labelledby="detailQuotes">
-        <div className="detail-section-head"><h3 id="detailQuotes">Orçamentos</h3></div>
-        {sectionState("quotes") ?? (quotes.length === 0 ? <p className="muted">Nenhum orçamento para este cliente.</p> : (
+        <div className="detail-section-head"><h3 id="detailQuotes">Vendas</h3></div>
+        {sectionState("quotes") ?? (quotes.length === 0 ? <p className="muted">Nenhuma venda para este cliente.</p> : (
           <ul className="detail-list">
             {quotes.slice(0, 20).map((quote) => (
               <li key={quote.id}>

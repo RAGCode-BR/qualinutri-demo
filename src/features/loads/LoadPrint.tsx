@@ -16,7 +16,7 @@ function customerPlace(item: LoadDetailItem) {
 }
 
 /**
- * Romaneio da carga para A4, no mesmo esquema do PDF de orçamento: monta fora
+ * Romaneio da carga para A4, no mesmo esquema do PDF de venda: monta fora
  * da árvore do app e abre a janela de impressão ("Salvar como PDF").
  */
 export function LoadPrint({ detail, onDone }: { detail: LoadDetail; onDone: () => void }) {

@@ -17,6 +17,8 @@ export const navGroups: NavGroup[] = [
   {
     label: "Cadastros",
     items: [
+      { id: "prices", label: "Produtos", hint: "Catálogo, unidades, estoque e preços", icon: Package },
+
       { id: "customers", label: "Clientes", hint: "Cadastro, propriedades e histórico", icon: Users },
       { id: "registrations", label: "Fornecedores", hint: "Consulta de fornecedores e clientes", icon: Users },
     ],
@@ -24,9 +26,9 @@ export const navGroups: NavGroup[] = [
   {
     label: "Comercial",
     items: [
-      { id: "calculator", label: "Novo orçamento", hint: "Monte o orçamento com o preço da política", icon: Calculator },
+      { id: "calculator", label: "Nova venda", hint: "Monte a venda com o preço da política", icon: Calculator },
       { id: "sellers", label: "Vendedores", hint: "Vendedores, produtos e vendas", icon: Users },
-      { id: "quotes", label: "Orçamentos", hint: "Acompanhe, aprove e gere o PDF", icon: FileText },
+      { id: "quotes", label: "Vendas", hint: "Acompanhe, aprove e gere o PDF", icon: FileText },
       { id: "credit", label: "Crédito e cliente 360°", hint: "Score automático, histórico e documentos", icon: ShieldCheck },
       { id: "visits", label: "Visitas", hint: "Agenda dos vendedores", icon: CalendarDays },
     ],
@@ -58,7 +60,6 @@ export const navGroups: NavGroup[] = [
   {
     label: "Tabelas",
     items: [
-      { id: "prices", label: "Produtos", hint: "Tabela de preços por prazo", icon: Package },
       { id: "discounts", label: "Descontos", hint: "Linhas de desconto vigentes", icon: Percent },
       { id: "terms", label: "Condições", hint: "Prazos e formas de pagamento", icon: Receipt },
       { id: "freight", label: "Frete", hint: "Tabelas Juara, Regional e chapa", icon: Route },

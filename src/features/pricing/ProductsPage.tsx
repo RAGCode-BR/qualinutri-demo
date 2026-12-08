@@ -1,5 +1,5 @@
-import { useRealOnly } from "../../demo/realOnly";
-import HistoricalSales from "../reports-center/HistoricalSales";
+import { StockImport } from "../products/StockImport";
+
 import { useState } from "react";
 import { useAuth } from "../../app/AuthProvider";
 import { useCommercialData } from "../../app/CommercialDataProvider";
@@ -18,8 +18,8 @@ function normalize(text: string) {
 }
 
 export function ProductsPage() {
-  const [real, setReal] = useState(true);
-  const realOnly = useRealOnly();
+
+
   const { profile } = useAuth();
   const { data: { mineralProducts, rationProducts, paymentTermIds, paymentTermLabels, priceTableFrom }, source, loading, reload } = useCommercialData();
   const [search, setSearch] = useState("");
@@ -32,7 +32,7 @@ export function ProductsPage() {
   const isAdmin = profile?.role === "administrador";
   const canEdit = isAdmin && source === "supabase" && Boolean(paymentTermIds);
   const query = normalize(search.trim());
-  const filter = (products: Product[]) => query ? products.filter((product) => normalize(`${product.name} ${product.group}`).includes(query)) : products;
+  const filter = (products: Product[]) => query ? products.filter((product) => normalize(`${product.code ?? ""} ${product.name} ${product.group}`).includes(query)) : products;
   const rations = filter(rationProducts);
   const minerals = filter(mineralProducts);
 
@@ -65,13 +65,13 @@ export function ProductsPage() {
     ? { onEdit: (product: Product) => setEditing(asEditable(product)), onDelete: startDelete }
     : {};
 
-  if (realOnly) return <HistoricalSales />;
-  if (real) return <HistoricalSales backLabel="Ver tabela de preços simulados da demo" onBack={() => setReal(false)} />;
+
+
   return (
     <>
-      <button className="secondary-button" onClick={() => setReal(true)}>Produtos reais e vendas por vendedor</button>
+      {isAdmin && <StockImport />}
       <div className="page-toolbar">
-        <p className="page-intro">Preços em R$ por saca, por prazo de pagamento.{priceTableFrom && ` Tabela válida a partir de ${priceTableFrom.split("-").reverse().join("/")}.`}</p>
+        <p className="page-intro">Preços em R$ por unidade cadastrada.{priceTableFrom && ` Tabela válida a partir de ${priceTableFrom.split("-").reverse().join("/")}.`}</p>
         <div className="search-field">
           <label className="sr-only" htmlFor="productSearch">Buscar produto</label>
           <input id="productSearch" type="search" placeholder="Buscar produto ou linha" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -88,7 +88,7 @@ export function ProductsPage() {
       ) : (
         <>
           {rations.length > 0 && (
-            <Panel title="Rações" actions={<span className="count-badge">{rations.length} {rations.length === 1 ? "produto" : "produtos"}</span>} flush>
+            <Panel title="Catálogo de produtos" actions={<span className="count-badge">{rations.length} {rations.length === 1 ? "produto" : "produtos"}</span>} flush>
               <ProductPriceTable products={rations} label="Preços de rações" {...tableActions} />
             </Panel>
           )}
@@ -117,7 +117,7 @@ export function ProductsPage() {
       {deleting && (
         <Dialog
           title={`Excluir ${deleting.name}?`}
-          description="O produto sai desta tabela e da Calculadora. Orçamentos já salvos continuam com os valores originais."
+          description="O produto sai desta tabela e da Calculadora. Vendas já salvas continuam com os valores originais."
           size="small"
           onClose={() => { if (!deletingBusy) setDeleting(null); }}
         >

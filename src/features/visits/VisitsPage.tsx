@@ -58,11 +58,11 @@ export function VisitsPage() {
   const request = useRef(0);
   const range = agendaRange(view, anchor);
 
-  // Volta de "Criar orçamento": reabre o registro da visita com o que já estava preenchido.
+  // Volta de "Criar venda": reabre o registro da visita com o que já estava preenchido.
   useEffect(() => {
     const draft = takeVisitDraft();
     if (draft) {
-      setMessage("Continue o registro da visita e vincule o orçamento que você acabou de criar.");
+      setMessage("Continue o registro da visita e vincule a venda que você acabou de criar.");
       setDialog({ kind: "register", visit: draft.visit, draft });
     }
   }, []);
@@ -211,7 +211,7 @@ export function VisitsPage() {
                         <p className="visit-types">{(visit.visit_types as VisitType[]).map((type) => visitTypeLabels[type]).join(", ")}</p>
                         <p>{visit.developed}</p>
                         {visit.next_action && <p className="visit-next"><strong>Próxima ação:</strong> {visit.next_action}</p>}
-                        {visit.quote_id && <p className="visit-next">Orçamento vinculado{quoteNumbers.get(visit.quote_id) ? ` #${quoteNumbers.get(visit.quote_id)}` : ""}</p>}
+                        {visit.quote_id && <p className="visit-next">Venda vinculada{quoteNumbers.get(visit.quote_id) ? ` #${quoteNumbers.get(visit.quote_id)}` : ""}</p>}
                       </div>
                     )}
                     {status === "not_done" && (

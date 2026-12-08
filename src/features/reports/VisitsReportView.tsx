@@ -82,9 +82,9 @@ export function VisitsReportView({ range, rangeError }: { range: DateRange; rang
           <Panel title="Fechamentos" className="ranking-panel" description="Visitas de fechamento realizadas no período e o que virou venda.">
             <dl className="closing-funnel">
               <div><dt>Visitas de fechamento</dt><dd>{formatNumber(closings.closing_visits)}</dd></div>
-              <div><dt>Com orçamento vinculado</dt><dd>{formatNumber(closings.with_quote)} <small>{percent(closings.with_quote, closings.closing_visits)}</small></dd></div>
-              <div><dt>Orçamento aprovado</dt><dd>{formatNumber(closings.approved)} <small>{percent(closings.approved, closings.closing_visits)}</small></dd></div>
-              <div className="is-highlight"><dt>Vendido nesses orçamentos</dt><dd>{formatCurrency(closings.approved_value)}</dd></div>
+              <div><dt>Com venda vinculado</dt><dd>{formatNumber(closings.with_quote)} <small>{percent(closings.with_quote, closings.closing_visits)}</small></dd></div>
+              <div><dt>Venda confirmada</dt><dd>{formatNumber(closings.approved)} <small>{percent(closings.approved, closings.closing_visits)}</small></dd></div>
+              <div className="is-highlight"><dt>Vendido nessas vendas</dt><dd>{formatCurrency(closings.approved_value)}</dd></div>
             </dl>
             <p className="field-hint">Valor dos produtos, sem frete e chapa. {formatNumber(totals.customers_visited)} {totals.customers_visited === 1 ? "cliente visitado" : "clientes visitados"} no período.</p>
           </Panel>

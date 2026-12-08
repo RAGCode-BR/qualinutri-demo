@@ -24,7 +24,7 @@ export function SaveQuotePanel({ controller, onSaved }: { controller: Calculator
   // Escolher a forma do prazo resolve o aviso que pedia essa escolha.
   useEffect(() => { setMessage(""); }, [controller.paymentMode, controller.paymentTermIndex]);
 
-  async function save() {
+  async function save(confirm = false) {
     if (saving || controller.items.length === 0 || offline) return;
     if (controller.paymentTermIndex === "") {
       setMessage("Escolha o prazo de pagamento no bloco Pagamento.");
@@ -36,6 +36,8 @@ export function SaveQuotePanel({ controller, onSaved }: { controller: Calculator
       document.getElementById("paymentMode")?.focus();
       return;
     }
+    if (confirm && !controller.customer) { setMessage("Selecione o cliente da venda."); document.getElementById("quoteCustomer")?.focus(); return; }
+    if ((controller.freightForm.table || controller.handlingEnabled) && controller.items.some(i=>i.weightKg<=0)) {setMessage("Informe o peso dos produtos antes de calcular frete ou chapa.");return;}
     setSaving(true);
     setMessage("");
     const range = controller.freightForm.table === "juara"
@@ -63,23 +65,24 @@ export function SaveQuotePanel({ controller, onSaved }: { controller: Calculator
     try {
       if (editingQuote) {
         await updateQuote(editingQuote.id, snapshot);
-        onSaved(`Orçamento #${editingQuote.number} atualizado. A calculadora foi limpa para um novo pedido.`);
+        onSaved(`Venda #${editingQuote.number} atualizada. A calculadora foi limpa para uma nova venda.`);
       } else {
-        const result = await createQuote(snapshot);
-        onSaved(`Orçamento #${result.quote_number} salvo. A calculadora foi limpa para um novo pedido.`);
+        const result = await createQuote({...snapshot,status:confirm ? "approved" : "draft"});
+        onSaved(`Venda #${result.quote_number} salva. A calculadora foi limpa para uma nova venda.`);
       }
       controller.resetOrder();
     } catch (saveError) {
-      setMessage(saveError instanceof Error ? saveError.message : editingQuote ? "Não foi possível salvar as alterações do orçamento." : "Não foi possível salvar o orçamento.");
+      setMessage(saveError instanceof Error ? saveError.message : editingQuote ? "Não foi possível salvar as alterações da venda." : "Não foi possível salvar a venda.");
     } finally {
       setSaving(false);
     }
   }
 
-  return <section className="save-quote-panel" aria-label="Salvar orçamento">
+  return <section className="save-quote-panel" aria-label="Salvar venda">
     <p className="save-quote-customer">Cliente: <strong>{controller.customer?.name ?? "sem cliente vinculado"}</strong></p>
     {offline && <p className="warning-message save-offline">Não foi possível confirmar os preços atuais. Aguarde a reconexão para salvar.</p>}
-    <button type="button" className="primary-button" disabled={saving || controller.items.length === 0 || offline} onClick={() => void save()}>{saving ? "Salvando…" : editingQuote ? `Salvar alterações no #${editingQuote.number}` : "Salvar orçamento"}</button>
+    <button type="button" className="primary-button" disabled={saving || controller.items.length === 0 || offline} onClick={() => void save(!editingQuote)}>{saving ? "Salvando…" : editingQuote ? `Salvar alterações no #${editingQuote.number}` : "Confirmar venda"}</button>
+    {!editingQuote && <button type="button" className="secondary-button" disabled={saving || !controller.items.length || offline} onClick={()=>void save(false)}>Salvar rascunho</button>}
     {message && <p role="alert" className="auth-error">{message}</p>}
   </section>;
 }

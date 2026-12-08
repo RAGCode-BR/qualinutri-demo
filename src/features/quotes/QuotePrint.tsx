@@ -22,7 +22,7 @@ const company = {
 const loadTypeLabels: Record<string, string> = { fractional: "carga fracionada", closed: "carga fechada" };
 
 /**
- * Monta o orçamento formatado para A4 fora da árvore do app e abre a janela de
+ * Monta a venda formatado para A4 fora da árvore do app e abre a janela de
  * impressão do navegador, onde o usuário escolhe "Salvar como PDF". O título da
  * página vira o nome sugerido do arquivo.
  */
@@ -30,7 +30,7 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const { quote, items } = detail;
   const paymentMode = quote.payment_mode === "installments" || quote.payment_mode === "single" ? quote.payment_mode : null;
-  // O prazo é do orçamento inteiro: sai uma vez nas condições. Orçamento antigo com
+  // O prazo é da venda inteiro: sai uma vez nas condições. Venda antigo com
   // prazos diferentes entre os produtos continua mostrando o prazo em cada linha.
   const termLabels = [...new Set(items.map((item) => item.payment_term_snapshot).filter((label): label is string => Boolean(label)))];
   const singleTerm = termLabels.length === 1 ? termLabels[0] : null;
@@ -49,7 +49,7 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
       onDone();
     }
 
-    document.title = `Orcamento-${quote.quote_number}`;
+    document.title = `Venda-${quote.quote_number}`;
     document.body.classList.add("is-printing");
     window.addEventListener("afterprint", handleAfterPrint);
 
@@ -59,11 +59,11 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
     });
 
     return restore;
-    // Imprime uma vez por orçamento aberto.
+    // Imprime uma vez por venda aberto.
   }, [quote.id]);
 
   // Mesma conta da Calculadora: sacas × peso da saca gravado em cada item.
-  const { bags: totalBags, weightKg: totalWeight } = calculateOrderWeight(items.map((item) => ({ quantity: item.quantity, weightKg: Number(item.weight_kg_snapshot) })));
+  const { weightKg: totalWeight } = calculateOrderWeight(items.map((item) => ({ quantity: item.quantity, weightKg: Number(item.weight_kg_snapshot) })));
   const createdAt = new Date(quote.created_at).toLocaleDateString("pt-BR");
   const freight = quote.freight_table_name_snapshot
     ? [quote.freight_table_name_snapshot, quote.freight_zone_snapshot, quote.load_type_snapshot ? loadTypeLabels[quote.load_type_snapshot] : null].filter(Boolean).join(", ")
@@ -78,7 +78,7 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
         <header className="quote-doc-header">
           <img src={logoUrl} alt="Qualinutri Nutrição Animal" />
           <div className="quote-doc-number">
-            <span>Orçamento</span>
+            <span>Nota de venda · sem valor fiscal</span>
             <strong>nº {quote.quote_number}</strong>
             <span>{createdAt}</span>
           </div>
@@ -101,7 +101,7 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
           <thead>
             <tr>
               <th scope="col">Produto</th>
-              <th scope="col" className="numeric">Sacas</th>
+              <th scope="col" className="numeric">Quantidade</th>
               <th scope="col" className="numeric">Preço de tabela</th>
               <th scope="col" className="numeric">Desconto</th>
               <th scope="col" className="numeric">Preço final</th>
@@ -114,10 +114,10 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
                 <td>
                   <span className="quote-doc-strong">{item.product_name_snapshot}</span>
                   <span className="quote-doc-sub">
-                    {[!singleTerm && item.payment_term_snapshot ? describePaymentTerm(item.payment_term_snapshot, paymentMode) : null, `saca de ${formatNumber(Number(item.weight_kg_snapshot))} kg`, `${formatNumber(item.quantity * Number(item.weight_kg_snapshot))} kg`].filter(Boolean).join(", ")}
+                    {[!singleTerm && item.payment_term_snapshot ? describePaymentTerm(item.payment_term_snapshot, paymentMode) : null, `${item.unit_snapshot ?? "SC"}${Number(item.weight_kg_snapshot) ? ` · ${formatNumber(Number(item.weight_kg_snapshot))} kg por unidade` : " · Peso não informado"}`, `${formatNumber(item.quantity * Number(item.weight_kg_snapshot))} kg`].filter(Boolean).join(", ")}
                   </span>
                 </td>
-                <td className="numeric">{formatNumber(item.quantity)}</td>
+                <td className="numeric">{formatNumber(item.quantity)} {item.unit_snapshot ?? "SC"}</td>
                 <td className="numeric">{formatCurrency(Number(item.table_unit_price))}</td>
                 <td className="numeric">{formatPercentage(Number(item.total_discount_percentage))}</td>
                 <td className="numeric">{formatCurrency(Number(item.final_unit_price))}</td>
@@ -130,7 +130,7 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
         <section className="quote-doc-bottom">
           <dl className="quote-doc-conditions">
             {singleTerm && <div><dt>Prazo de pagamento</dt><dd>{paymentTermCondition(singleTerm, paymentMode)}</dd></div>}
-            <div><dt>Quantidade</dt><dd>{formatNumber(totalBags)} {totalBags === 1 ? "saca" : "sacas"}</dd></div>
+            <div><dt>Quantidade</dt><dd>{Object.entries(items.reduce<Record<string,number>>((a,i)=>{const u=i.unit_snapshot ?? "SC";a[u]=(a[u]??0)+i.quantity;return a;},{})).map(([u,n])=>`${formatNumber(n)} ${u}`).join(" · ")}</dd></div>
             <div><dt>Frete</dt><dd>{freight}</dd></div>
             <div><dt>Chapa (carga e descarga)</dt><dd>{handling}</dd></div>
             <div><dt>Pagamento antecipado</dt><dd>{quote.anticipated_payment ? `Sim, com desconto adicional de ${formatPercentage(Number(quote.anticipated_discount_percentage))}` : "Não"}</dd></div>
@@ -140,7 +140,7 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
             <div><dt>Subtotal dos produtos</dt><dd>{formatCurrency(Number(quote.product_subtotal))}</dd></div>
             <div><dt>Frete</dt><dd>{formatCurrency(Number(quote.freight_total))}</dd></div>
             <div><dt>Chapa</dt><dd>{formatCurrency(Number(quote.handling_total))}</dd></div>
-            <div className="quote-doc-grand"><dt>Total do pedido</dt><dd>{formatCurrency(Number(quote.grand_total))}</dd></div>
+            <div className="quote-doc-grand"><dt>Total da venda</dt><dd>{formatCurrency(Number(quote.grand_total))}</dd></div>
             <div className="quote-doc-saving"><dt>Desconto concedido</dt><dd>{formatCurrency(Number(quote.economy_total))}</dd></div>
           </dl>
         </section>
@@ -153,9 +153,9 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
         )}
 
         <section className="quote-doc-weight" aria-label="Peso da carga">
-          <span>Peso total da carga</span>
+          <span>Peso conhecido da carga</span>
           <strong>{formatNumber(totalWeight)} kg</strong>
-          <span>{formatNumber(Math.round(totalWeight) / 1000)} t · {formatNumber(totalBags)} {totalBags === 1 ? "saca" : "sacas"} · {items.length} {items.length === 1 ? "produto" : "produtos"}</span>
+          <span>{formatNumber(Math.round(totalWeight) / 1000)} t · {Object.entries(items.reduce<Record<string,number>>((a,i)=>{const u=i.unit_snapshot ?? "SC";a[u]=(a[u]??0)+i.quantity;return a;},{})).map(([u,n])=>`${formatNumber(n)} ${u}`).join(" · ")} · {items.length} {items.length === 1 ? "produto" : "produtos"}</span>
         </section>
 
         <footer className="quote-doc-footer">

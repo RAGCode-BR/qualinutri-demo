@@ -30,7 +30,7 @@ export function Sheet({ variant, label, onClose, children }: { variant: Variant;
 const statusNames: Record<string, string> = { draft: "Rascunho", issued: "Enviado", approved: "Aprovado", cancelled: "Cancelado" };
 const dt = (iso: string | null) => iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
 
-/** Ficha de orçamento, em formato de documento. */
+/** Ficha de venda, em formato de documento. */
 export function QuoteSheet({ tables, quoteId, onOpen, onClose, actions }: { tables: DemoTables; quoteId: string; onOpen?: () => void; onClose: () => void; actions?: ReactNode }) {
   const quote = tables.quotes.find((item) => item.id === quoteId);
   if (!quote) return null;
@@ -44,12 +44,12 @@ export function QuoteSheet({ tables, quoteId, onOpen, onClose, actions }: { tabl
   ];
   const weight = items.reduce((total, item) => total + item.quantity * item.weight_kg_snapshot, 0);
   return (
-    <Sheet variant="center" label={`Orçamento ${quote.quote_number}`} onClose={onClose}>
+    <Sheet variant="center" label={`Venda ${quote.quote_number}`} onClose={onClose}>
       <div className="doc-sheet">
         <header className="doc-head">
           <span className="doc-icon"><FileText size={22} aria-hidden="true" /></span>
           <div>
-            <p className="drawer-kicker">Orçamento</p>
+            <p className="drawer-kicker">Venda</p>
             <h2>#{quote.quote_number}</h2>
           </div>
           <span className={`doc-status is-${quote.status}`}>{statusNames[quote.status] ?? quote.status}</span>
@@ -88,7 +88,7 @@ export function QuoteSheet({ tables, quoteId, onOpen, onClose, actions }: { tabl
           <span className="doc-grand">Total <strong>{formatKpi(quote.grand_total, "currency")}</strong></span>
         </div>
         {quote.notes && <p className="doc-notes">“{quote.notes}”</p>}
-        {actions ? <div className="doc-actions">{actions}</div> : onOpen && <button type="button" className="primary-button" onClick={onOpen}>Abrir em Orçamentos&nbsp;<ExternalLink size={15} aria-hidden="true" /></button>}
+        {actions ? <div className="doc-actions">{actions}</div> : onOpen && <button type="button" className="primary-button" onClick={onOpen}>Abrir em Vendas&nbsp;<ExternalLink size={15} aria-hidden="true" /></button>}
       </div>
     </Sheet>
   );

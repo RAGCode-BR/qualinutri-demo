@@ -7,8 +7,8 @@ export function OrderSummary({ controller }: OrderSummaryProps) {
   const { calculation } = controller;
   const loadItems = [
     ["Produtos", String(calculation.productCount)],
-    ["Sacas", formatNumber(calculation.totalQuantity)],
-    ["Peso", `${formatNumber(calculation.totalWeightKg)} kg`],
+    ["Quantidades", Object.entries(controller.items.reduce<Record<string, number>>((acc,item)=>{const u=item.unit ?? "SC";acc[u]=(acc[u]??0)+item.quantity;return acc;},{})).map(([u,n])=>`${formatNumber(n)} ${u}`).join(" · ")],
+    [controller.items.some(i=>!i.weightKg) ? "Peso conhecido (parcial)" : "Peso", `${formatNumber(calculation.totalWeightKg)} kg`],
   ];
   const totalItems = [
     ["Subtotal dos produtos", formatCurrency(calculation.productSubtotal)],
@@ -18,7 +18,7 @@ export function OrderSummary({ controller }: OrderSummaryProps) {
   return (
     <section className="order-summary" aria-labelledby="orderTotalTitle">
       <div className="summary-head">
-        <h2 className="summary-label" id="orderTotalTitle">Total do pedido</h2>
+        <h2 className="summary-label" id="orderTotalTitle">Total da venda</h2>
         <p className="summary-total">{formatCurrency(calculation.grandTotal)}</p>
         <p className="summary-caption">Produto, frete e chapa</p>
       </div>
@@ -36,7 +36,7 @@ export function OrderSummary({ controller }: OrderSummaryProps) {
           <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
         ))}
         <div className="summary-saving"><dt>Desconto concedido</dt><dd>{formatCurrency(calculation.economyTotal)}</dd></div>
-        <div><dt>Chapa por saca (média)</dt><dd>{formatCurrency(calculation.averageHandlingPerBag)}</dd></div>
+        <div><dt>Chapa por unidade (média)</dt><dd>{formatCurrency(calculation.averageHandlingPerBag)}</dd></div>
       </dl>
     </section>
   );

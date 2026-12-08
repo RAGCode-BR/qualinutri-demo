@@ -109,7 +109,7 @@ function salesSelection(tables: DemoTables, period: Period): DrawerSelection {
   const rows = approvedIn(tables, period)
     .sort((a, b) => (b.approved_at ?? "").localeCompare(a.approved_at ?? ""))
     .map((quote) => quoteRow(tables, quote, quote.approved_at));
-  return { title: "Orçamentos aprovados no período", columns: quoteColumns, rows };
+  return { title: "Vendas confirmadas no período", columns: quoteColumns, rows };
 }
 
 function conversionValue(tables: DemoTables, period: Period) {
@@ -157,9 +157,9 @@ export function dashboardKpis(tables: DemoTables, period: Period, today: Date): 
       caption: `${approvedCount} ${approvedCount === 1 ? "pedido aprovado" : "pedidos aprovados"}`,
     },
     {
-      id: "openQuotes", label: "Orçamentos em aberto", value: sum(open, "total"), format: "currency", previous: null, trend: [], target: "quotes",
+      id: "openQuotes", label: "Vendas em aberto", value: sum(open, "total"), format: "currency", previous: null, trend: [], target: "quotes",
       caption: `${open.length} aguardando decisão`,
-      selection: { title: "Orçamentos em rascunho ou enviados", columns: [...quoteColumns, { key: "status", label: "Situação", format: "text" }], rows: open },
+      selection: { title: "Vendas em rascunho ou enviados", columns: [...quoteColumns, { key: "status", label: "Situação", format: "text" }], rows: open },
     },
     {
       id: "conversion", label: "Conversão", value: conversionValue(tables, period), format: "percent", previous: conversionValue(tables, previous), trend: [], target: "analytics",
@@ -184,7 +184,7 @@ export function dashboardKpis(tables: DemoTables, period: Period, today: Date): 
       caption: `${toReceive.length} parcelas a vencer`,
       selection: {
         title: "Parcelas a receber",
-        columns: [{ key: "customer", label: "Cliente", format: "text" }, { key: "ref", label: "Orçamento", format: "text" }, { key: "date", label: "Vencimento", format: "date" }, { key: "total", label: "Valor", format: "currency" }],
+        columns: [{ key: "customer", label: "Cliente", format: "text" }, { key: "ref", label: "Venda", format: "text" }, { key: "date", label: "Vencimento", format: "date" }, { key: "total", label: "Valor", format: "currency" }],
         rows: toReceive.map((item) => ({ id: item.quoteId, customer: item.customer, ref: titleRef(item), date: item.dueDate, total: item.amount })),
       },
     },
@@ -289,7 +289,7 @@ export function funnelSelection(tables: DemoTables, period: Period, step: "creat
   const created = tables.quotes.filter((quote) => within(quote.created_at, period));
   const list = step === "created" ? created : step === "issued" ? created.filter((quote) => quote.issued_at) : created.filter((quote) => quote.status === step);
   return {
-    title: `Orçamentos criados no período · ${step === "created" ? "todos" : step === "issued" ? "enviados" : step === "approved" ? "aprovados" : "cancelados"}`,
+    title: `Vendas criadas no período · ${step === "created" ? "todos" : step === "issued" ? "enviados" : step === "approved" ? "aprovados" : "cancelados"}`,
     columns: [...quoteColumns, { key: "status", label: "Situação" }],
     rows: list.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((quote) => ({ ...quoteRow(tables, quote, quote.created_at), status: statusNames[quote.status] ?? quote.status })),
   };
@@ -299,7 +299,7 @@ export function quoteSelection(tables: DemoTables, quoteId: string): DrawerSelec
   const quote = tables.quotes.find((item) => item.id === quoteId);
   const items = tables.quote_items.filter((item) => item.quote_id === quoteId).sort((a, b) => a.display_order - b.display_order);
   return {
-    title: quote ? `Orçamento #${quote.quote_number} · ${quote.customer_name_snapshot ?? "Sem cliente"} · ${statusNames[quote.status] ?? quote.status}` : "Orçamento",
+    title: quote ? `Venda #${quote.quote_number} · ${quote.customer_name_snapshot ?? "Sem cliente"} · ${statusNames[quote.status] ?? quote.status}` : "Venda",
     columns: [{ key: "product", label: "Produto" }, { key: "bags", label: "Sacas", format: "number" }, { key: "weight", label: "Saca (kg)", format: "number" }, { key: "discount", label: "Desconto", format: "percent" }, { key: "price", label: "Preço final", format: "currency" }, { key: "freight", label: "Frete + chapa", format: "currency" }, { key: "total", label: "Total", format: "currency" }],
     rows: items.map((item) => ({ id: item.id, product: item.product_name_snapshot, bags: item.quantity, weight: item.weight_kg_snapshot, discount: item.total_discount_percentage, price: item.final_unit_price, freight: item.freight_subtotal + item.handling_subtotal, total: item.total })),
   };

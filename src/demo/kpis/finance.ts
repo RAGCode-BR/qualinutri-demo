@@ -25,7 +25,7 @@ function parseLocalDate(iso: string): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
 }
 
-/** Dias de cada parcela conforme o prazo e a forma escolhida no orçamento. */
+/** Dias de cada parcela conforme o prazo e a forma escolhida na venda. */
 function termDays(label: string | null, mode: string | null): number[] {
   if (!label) return [0];
   const split = splitPaymentTerm(label);
@@ -46,7 +46,7 @@ export function installmentsFor(label: string | null, mode: string | null, total
   }));
 }
 
-/** Contas a receber simuladas a partir dos orçamentos aprovados. */
+/** Contas a receber simuladas a partir dos vendas confirmadas. */
 export function receivables(tables: DemoTables, today: Date): Installment[] {
   const todayKey = isoDate(today);
   const firstItem = new Map<string, string | null>();
