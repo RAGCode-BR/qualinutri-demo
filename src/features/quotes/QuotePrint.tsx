@@ -85,7 +85,9 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
         </header>
         <p className="quote-doc-company">{company.name}, {company.address}.</p>
 
-        <section className="quote-doc-parties">
+        {quote.status === "cancelled" && <p className="quote-doc-strong">VENDA CANCELADA</p>}
+      {quote.status === "draft" && <p className="quote-doc-strong">RASCUNHO — venda ainda não confirmada</p>}
+      <section className="quote-doc-parties">
           <div>
             <h2>Cliente</h2>
             <p className="quote-doc-strong">{quote.customer_name_snapshot || "Não informado"}</p>
@@ -159,7 +161,7 @@ export function QuotePrint({ detail, sellerName, onDone }: QuotePrintProps) {
         </section>
 
         <footer className="quote-doc-footer">
-          O desconto incide sobre o preço de tabela, independente da condição de pagamento. Frete e chapa não têm desconto. Pedido mínimo: 1 tonelada.
+          Documento de venda sem valor fiscal. Confira produtos, quantidades e dados do cliente.
         </footer>
       </article>
     </div>,

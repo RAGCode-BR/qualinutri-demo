@@ -27,6 +27,8 @@ export function QuoteDocument({ tables, quoteId }: { tables: DemoTables; quoteId
         <div className="quote-doc-number"><span>Nota de venda · sem valor fiscal</span><strong>nº {quote.quote_number}</strong><span>{new Date(quote.created_at).toLocaleDateString("pt-BR")}</span></div>
       </header>
       <p className="quote-doc-company">Qualinutri Ind. Com. de Nutrição Animal Ltda, Av. Rio Arinos, 3881 S, Juara, MT.</p>
+      {quote.status === "cancelled" && <p className="quote-doc-strong">VENDA CANCELADA</p>}
+      {quote.status === "draft" && <p className="quote-doc-strong">RASCUNHO — venda ainda não confirmada</p>}
       <section className="quote-doc-parties">
         <div><h2>Cliente</h2><p className="quote-doc-strong">{quote.customer_name_snapshot || "Não informado"}</p>{quote.customer_document_snapshot && <p>{guessDocumentKind(quote.customer_document_snapshot) === "cpf" ? "CPF" : "CNPJ"} {quote.customer_document_snapshot}</p>}</div>
         <div><h2>Vendedor</h2><p className="quote-doc-strong">{sellerName || "Equipe comercial Qualinutri"}</p></div>
@@ -64,7 +66,7 @@ export function QuoteDocument({ tables, quoteId }: { tables: DemoTables; quoteId
       </section>
       {quote.notes && <section className="quote-doc-notes"><h2>Observações</h2><p>{quote.notes}</p></section>}
       <section className="quote-doc-weight" aria-label="Peso da carga"><span>Peso conhecido da carga</span><strong>{formatNumber(totalWeight)} kg</strong><span>{formatNumber(Math.round(totalWeight) / 1000)} t · {Object.entries(items.reduce<Record<string,number>>((a,i)=>{const u=i.unit_snapshot ?? "SC";a[u]=(a[u]??0)+i.quantity;return a;},{})).map(([u,n])=>`${formatNumber(n)} ${u}`).join(" · ")} · {items.length} {items.length === 1 ? "produto" : "produtos"}</span></section>
-      <footer className="quote-doc-footer">O desconto incide sobre o preço de tabela, independente da condição de pagamento. Frete e chapa não têm desconto. Pedido mínimo: 1 tonelada.</footer>
+      <footer className="quote-doc-footer">Documento de venda sem valor fiscal. Confira produtos, quantidades e dados do cliente.</footer>
     </article>
   );
 }

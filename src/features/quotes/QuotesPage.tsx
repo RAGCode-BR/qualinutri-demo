@@ -210,7 +210,7 @@ export function QuotesPage() {
           <p><strong>{loadError}</strong></p>
           <p><button type="button" className="link-button" onClick={() => void reload()}>Tentar novamente</button></p>
         </div>
-      ) : loading && quotes.length === 0 ? <p className="panel-loading">Carreganda vendas…</p> : quotes.length === 0 ? (
+      ) : loading && quotes.length === 0 ? <p className="panel-loading">Carregando vendas…</p> : quotes.length === 0 ? (
         hasFilters
           ? <EmptyState title="Nenhuma venda encontrada.">Confira o número digitado ou escolha outro cliente.</EmptyState>
           : <EmptyState title="Nenhuma venda salva.">Monte uma venda na Calculadora e clique em “Salvar venda”.</EmptyState>
@@ -237,7 +237,7 @@ export function QuotesPage() {
               {step && <button type="button" className="row-button is-primary" disabled={busy} onClick={() => advance(quote)}>{step.action}<span className="sr-only"> venda {quote.quote_number}</span></button>}
               {manageable && EDITABLE.has(quote.status) && <button type="button" className="row-button" disabled={busy} onClick={() => openQuoteForEditing(quote.id)}>Editar<span className="sr-only"> venda {quote.quote_number}</span></button>}
               <button type="button" className="row-button" disabled={busy} onClick={() => duplicate(quote)}>Duplicar<span className="sr-only"> venda {quote.quote_number}</span></button>
-              {quote.status !== "cancelled" && <button type="button" className="row-button" disabled={preparingPdfId !== null} onClick={() => void exportPdf(quote)}>{preparingPdfId === quote.id ? "Gerando…" : "Ver / imprimir nota"}<span className="sr-only"> venda {quote.quote_number}</span></button>}
+              {<button type="button" className="row-button" disabled={preparingPdfId !== null} onClick={() => void exportPdf(quote)}>{preparingPdfId === quote.id ? "Gerando…" : "Ver / imprimir nota"}<span className="sr-only"> venda {quote.quote_number}</span></button>}
               {manageable && quote.status !== "cancelled" && <button type="button" className="row-button is-danger" disabled={busy} onClick={() => setConfirming({ kind: "cancel", quote })}>Cancelar<span className="sr-only"> venda {quote.quote_number}</span></button>}
             </td>
           </tr>;

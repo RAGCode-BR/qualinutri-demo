@@ -43,6 +43,16 @@ function slices(total: number, firstHeight: number, nextHeight: number, ends: nu
 
 export async function elementToPdf(page: HTMLElement, title: string): Promise<Blob> {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+  await document.fonts.ready;
+  const images = [...page.querySelectorAll<HTMLImageElement>("img")];
+  const rasterImages = await Promise.all(images.map(async image => {
+    await image.decode().catch(()=>undefined);
+    if (!image.naturalWidth) return null;
+    const bitmap=document.createElement("canvas");
+    bitmap.width=Math.max(1,image.clientWidth*3); bitmap.height=Math.max(1,image.clientHeight*3);
+    bitmap.getContext("2d")!.drawImage(image,0,0,bitmap.width,bitmap.height);
+    try { return bitmap.toDataURL("image/png"); } catch { return null; }
+  }));
   const width = page.offsetWidth;
   // Até o fim do conteúdo (mais a margem de baixo), não até a altura mínima A4 da página na tela.
   const pageTop = page.getBoundingClientRect().top;
@@ -57,6 +67,7 @@ export async function elementToPdf(page: HTMLElement, title: string): Promise<Bl
     logging: false,
     windowWidth: Math.max(document.documentElement.clientWidth, width + 64),
     onclone: (_doc, clone) => {
+      clone.querySelectorAll<HTMLImageElement>("img").forEach((image,index)=>{if(rasterImages[index]) image.src=rasterImages[index]!;});
       clone.style.boxShadow = "none";
       clone.style.animation = "none";
       clone.style.borderRadius = "0";
@@ -68,7 +79,7 @@ export async function elementToPdf(page: HTMLElement, title: string): Promise<Bl
   const pageHeight = A4_HEIGHT_MM * pxPerMm;
   const nextHeight = (A4_HEIGHT_MM - TOP_MARGIN_MM) * pxPerMm;
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-  pdf.setProperties({ title, subject: "Qualinutri · Dados de demonstração" });
+  pdf.setProperties({ title, subject: "Qualinutri · Documento de venda ou operação" });
 
   slices(total, pageHeight, nextHeight, ends, forced).forEach(([from, to], index) => {
     const slice = document.createElement("canvas");
