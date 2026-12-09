@@ -24,6 +24,17 @@ import { formatDate, formatKg, formatPlate, loadStatusBadge, loadStatusLabels } 
 import { LoadPrint } from "./LoadPrint";
 import { PalletSettingsDialog, VehiclesDialog } from "./VehicleDialogs";
 
+// Cenário de apresentação: não cria vendas, reservas ou movimentações de estoque.
+const presentationUrl = `${import.meta.env.BASE_URL}patio-de-carga.html#${encodeURIComponent(JSON.stringify({
+  titulo: "DEMONSTRAÇÃO · carga fictícia de apresentação",
+  veiculo: "gran18",
+  itens: [
+    { tipo: "p40", n: 4, kg: 1425, sacas: 35, h: 1.19, nome: "Cliente demo A · ração · 35 sacas de 40 kg" },
+    { tipo: "p30", n: 4, kg: 1075, sacas: 35, h: 0.98, nome: "Cliente demo B · mineral · 35 sacas de 30 kg" },
+    { tipo: "p25", n: 2, kg: 1025, sacas: 40, h: 0.74, nome: "Cliente demo C · suplemento · 40 sacas de 25 kg" },
+  ],
+}))}`;
+
 const filters: Array<{ value: LoadFilter; label: string; title: string }> = [
   { value: "open", label: "Em aberto", title: "Cargas em aberto" },
   { value: "shipped", label: "Expedidas", title: "Cargas expedidas" },
@@ -204,6 +215,11 @@ export function LoadsPage() {
   return (
     <>
       <Notice notice={notice} />
+      <Panel title="Simulação de carga para apresentação">
+        <p>Cenário fictício pronto: caminhão de 18 t, 3 clientes demo, 360 sacas em 10 paletes e 12.050 kg incluindo os paletes. Você pode mover e reorganizar a carga no 3D.</p>
+        <p>Esta simulação não registra vendas nem altera o estoque. Ao abrir novamente, a carga volta ao cenário inicial.</p>
+        <a className="primary-button compact-button" href={presentationUrl} target="_blank" rel="noopener noreferrer">Abrir simulador demo em tela inteira</a>
+      </Panel>
       {setupError && (
         <p className="auth-error page-notice" role="alert">{setupError} <button type="button" className="link-button" onClick={loadSetup}>Tentar novamente</button></p>
       )}
