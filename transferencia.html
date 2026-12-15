@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Transferir dados locais · Qualinutri Demo</title>
+  </head>
+  <body>
+    <main>
+      <h1>Transferir dados locais</h1>
+      <p>Feche as outras abas da demo antes de transferir. Use esta página no endereço que tem seus registros para baixar a cópia e abra a mesma página em HTTPS para recuperá-los.</p>
+      <p>A cópia inclui os registros locais e os arquivos de cadastro e evidências salvos no navegador. Ela pode conter dados pessoais e não tem senha. Guarde o arquivo em um local seguro.</p>
+      <section aria-labelledby="export-title">
+        <h2 id="export-title">Baixar cópia</h2>
+        <button type="button" id="export">Baixar cópia dos dados locais</button>
+      </section>
+      <section aria-labelledby="restore-title">
+        <h2 id="restore-title">Recuperar dados</h2>
+        <p>Use somente uma cópia gerada por você. A recuperação é interrompida se houver registros diferentes no endereço de destino.</p>
+        <form id="restore">
+          <label for="file">Arquivo da cópia (até 128 MiB)</label>
+          <input type="file" id="file" accept=".json,application/json" required />
+          <button type="submit">Recuperar dados neste endereço</button>
+        </form>
+        <p id="https-note" hidden>Abra esta página em HTTPS para recuperar os dados.</p>
+      </section>
+      <p id="status" role="status" aria-live="polite"></p>
+      <a href="./">Voltar à demo</a>
+    </main>
+    <script type="module" src="/src/demo/transfer/page.ts"></script>
+  </body>
+</html>

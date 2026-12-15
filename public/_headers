@@ -5,6 +5,11 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
 
+# O aplicativo abre o Pátio de Carga 3D em um iframe da mesma origem.
+/patio-de-carga
+  ! X-Frame-Options
+  X-Frame-Options: SAMEORIGIN
+
 # Arquivos com hash no nome nunca mudam: podem ficar em cache por um ano.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

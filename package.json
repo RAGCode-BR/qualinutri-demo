@@ -16,8 +16,8 @@
     "db:push:dry": "set -a; . ./.env.supabase-cli; set +a; supabase db push --dry-run --remote",
     "db:lint": "set -a; . ./.env.supabase-cli; set +a; supabase db lint --level warning --remote",
     "db:types": "set -a; . ./.env.supabase-cli; set +a; supabase gen types typescript --schema public --remote > src/types/database.types.ts",
-    "deploy": "npm run build && wrangler deploy",
-    "preview:cloudflare": "npm run build && wrangler dev"
+    "deploy": "VITE_CLEAN_WORKSPACE=1 npm run build && node scripts/check-public-bundle.mjs --clean-workspace && wrangler deploy",
+    "preview:cloudflare": "VITE_CLEAN_WORKSPACE=1 npm run build && wrangler dev"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.1.1",

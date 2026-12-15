@@ -2,13 +2,13 @@ import { cleanWorkspaceEnabled } from "./store/mode";
 import { useSyncExternalStore } from "react";
 
 /**
- * Modo "Somente dados reais": o sistema mostra só o que veio dos PDFs TGA (01–13/11/2026)
+ * Modo "Somente histórico": mostra os dados de exemplo de 01–13/11/2026
  * e esconde telas, cartões, contadores e alertas com dados fictícios da demonstração.
  * Usa strings nas telas para não criar dependência circular com o menu.
  */
 const KEY = "qualinutri-demo:real-only";
 
-/** Telas com dados reais: Início, Vendedores, Relatórios e Produtos (Tabelas). */
+/** Telas com o histórico de exemplo: Início, Vendedores, Relatórios e Produtos (Tabelas). */
 export const REAL_ONLY_TABS: ReadonlySet<string> = new Set(["dashboard", "sellers", "analytics", "prices"]);
 
 function read() {

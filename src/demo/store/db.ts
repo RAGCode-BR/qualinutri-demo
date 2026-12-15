@@ -5,10 +5,9 @@ import type { DemoTables } from "./types";
 import { isoDate, today } from "./ids";
 import { seedCash } from "../erp/cash";
 import { ensureChat } from "../chat/seed";
+import { SEED_VERSION, STORAGE_KEY } from "./format";
 
-export const STORAGE_KEY = "qualinutri-demo:v1";
-/** Aumentar quando o formato do seed mudar: dados antigos são descartados. */
-export const SEED_VERSION = 6;
+export { SEED_VERSION, STORAGE_KEY } from "./format";
 
 type Stored = { cleaned?: boolean; version: number; seededOn: string; tables: DemoTables };
 

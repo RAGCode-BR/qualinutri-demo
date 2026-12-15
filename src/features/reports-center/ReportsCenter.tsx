@@ -58,7 +58,7 @@ const HIGHLIGHTS = ["vendas-periodo", "vendas-produto", "receber", "carteira"];
 const REAL_PERIOD = { from: "2026-11-01", to: "2026-11-13" };
 const REAL_BADGE = <span className="kpi-real" title="Histórico de vendas · 01–13/11/2026">Histórico</span>;
 
-/** Número de destaque de cada atalho real, tirado direto dos PDFs. */
+/** Número de destaque de cada atalho do histórico de exemplo. */
 function realFigure(item: RealShortcut): { value: string; caption: string } {
   const h = realHistory;
   switch (item.key) {
@@ -66,7 +66,7 @@ function realFigure(item: RealShortcut): { value: string; caption: string } {
     case "products": return { value: `${new Set(h.products.map((r) => r.code)).size} produtos`, caption: `${realDecimal(realSum(h.products.filter((r) => r.unit === "KG"), (r) => r.quantity))} KG · ${realDecimal(realSum(h.products.filter((r) => r.unit === "SC"), (r) => r.quantity))} SC` };
     case "documents": return { value: `${h.documents.length} documentos`, caption: "01 a 13/11/2026" };
     case "reconcile": return { value: "Subtotais conferem", caption: "Diferença bruto × líquido explicada na tela" };
-    default: return { value: "Simulação", caption: "Não altera o histórico real" };
+    default: return { value: "Simulação", caption: "Não altera o histórico de exemplo" };
   }
 }
 
@@ -74,7 +74,7 @@ export function ReportsCenter() {
   const [historical, setHistorical] = useState<{ tab: string; seller: string; query: string; n: number } | null>(null);
   const [viewNonce, setViewNonce] = useState(0);
   const realOnly = useRealOnly();
-  /** No modo "Somente dados reais", relatórios só com dados fictícios mostram o aviso no lugar dos números. */
+  /** No modo "Somente histórico de exemplo", relatórios só com dados fictícios mostram o aviso no lugar dos números. */
   const noReal = (item: ReportDef) => realOnly && !isRealReport(item);
   const { profile } = useAuth();
   const tables = useDemoTables();
@@ -153,7 +153,7 @@ export function ReportsCenter() {
 
       {!query && !cleanWorkspaceEnabled && (
         <section className="rc-real" aria-label="Histórico de vendas">
-          <h3>Dados reais da Qualinutri {REAL_BADGE}<small>Período de 01 a 13/11/2026 · relatórios emitidos em 14/11/2026</small></h3>
+          <h3>Histórico de exemplo {REAL_BADGE}<small>Dados fictícios de 01 a 13/11/2026</small></h3>
           <div className="rc-real-grid">
             {REAL_SHORTCUTS.map((item, index) => {
               const figure = realFigure(item);
@@ -308,7 +308,7 @@ function ReportView({ report: suppliedReport, onBack, onOpen }: { report: Report
 
   return (
     <div className="rc-view">
-      {isRealReport(suppliedReport) && !realOnly && <label className="field">Base dos dados<select value={real ? "real" : "demo"} onChange={e => { setReal(e.target.value === "real"); setFilters({ ...defaultFilters(now), ...(e.target.value === "real" ? { from: "2026-11-01", to: "2026-11-13" } : {}) }); }}><option value="real">Histórico real · 01–13/11/2026</option><option value="demo">Operações simuladas da demo</option></select></label>}
+      {isRealReport(suppliedReport) && !realOnly && <label className="field">Base dos dados<select value={real ? "real" : "demo"} onChange={e => { setReal(e.target.value === "real"); setFilters({ ...defaultFilters(now), ...(e.target.value === "real" ? { from: "2026-11-01", to: "2026-11-13" } : {}) }); }}><option value="real">Histórico de exemplo · 01–13/11/2026</option><option value="demo">Operações simuladas da demo</option></select></label>}
       <header className="rc-view-head">
         <button type="button" className="secondary-button compact-secondary" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" />&nbsp;Todos os relatórios</button>
         <div className="rc-view-title">

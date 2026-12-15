@@ -162,7 +162,7 @@ export function DashboardPage() {
       })()}
 
       {!cleanWorkspaceEnabled && canAccessTab("analytics", profile) && (
-        <nav className="dash-real-links" aria-label="Relatórios com dados reais">
+        <nav className="dash-real-links" aria-label="Relatórios com dados de exemplo">
           <span className="dash-real-title"><span className="kpi-real">{cleanWorkspaceEnabled ? "Local" : "Histórico"}</span> {cleanWorkspaceEnabled ? "Nenhuma venda registrada" : "Histórico de vendas"}</span>
           {(cleanWorkspaceEnabled ? [] : REAL_SHORTCUTS).map((item) => (
             <button key={item.key} type="button" title={`${item.hint} · ${item.source}`} onClick={() => openReal(item.target, navigate)}>

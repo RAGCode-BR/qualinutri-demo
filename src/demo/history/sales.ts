@@ -1,7 +1,13 @@
-import original from './november2026.json';
-import { cleanWorkspaceEnabled } from '../store/mode';
-const data: typeof original = cleanWorkspaceEnabled
-  ? { ...original, products: [], documents: [], sellers: {} as typeof original.sellers, productTotals: {} as typeof original.productTotals, documentTotals: {} as typeof original.documentTotals, sources: [] }
+import original from './historico-sintetico.json';
+const data: typeof original = import.meta.env.VITE_CLEAN_WORKSPACE === '1'
+  ? {
+    period: { start: '', end: '' },
+    products: [],
+    documents: [],
+    sellers: {} as typeof original.sellers,
+    productTotals: {} as typeof original.productTotals,
+    documentTotals: {} as typeof original.documentTotals,
+  }
   : original;
 export const history = data;
 export const historySellers = Object.entries(data.sellers).sort(([a], [b]) => a.localeCompare(b));
@@ -32,8 +38,8 @@ export function saveScenario(scenario: Scenario) {
 }
 export type HistoryProduct = typeof data.products[number];
 export type HistoryDocument = typeof data.documents[number];
-/** Nome do cliente como no PDF, completo quando o relatório o cortou na coluna. */
+/** Nome completo quando a coluna do relatório contém apenas a forma abreviada. */
 export const customerName = (r: HistoryDocument) => ('customerFull' in r && r.customerFull) || r.customer;
-/** Grupo do produto, completo quando o relatório o cortou na coluna. */
+/** Grupo completo quando a coluna do relatório contém apenas a forma abreviada. */
 export const groupName = (r: HistoryProduct) => ('groupFull' in r && r.groupFull) || r.group;
 export const sellerName = (id: string) => `${id} · ${data.sellers[id as keyof typeof data.sellers] ?? 'Não informado'}`;

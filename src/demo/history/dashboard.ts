@@ -2,7 +2,7 @@ import { history as h, customerName, sellerName, sum, type HistoryDocument } fro
 import { addDays, isoDate } from '../store/ids';
 import type { DrawerSelection, Kpi, Period } from '../kpis/dashboard';
 
-/** Dados reais do TGA (01–13/11/2026) nos campos correspondentes do Início. */
+/** Dados sintéticos (01–13/11/2026) nos campos correspondentes do Início. */
 
 const docColumns: DrawerSelection['columns'] = [
   { key: 'date', label: 'Emissão', format: 'date' },
@@ -25,7 +25,7 @@ export function realDocsSelection(title: string, docs: HistoryDocument[]): Drawe
 }
 
 export const realDaySelection = (day: string) =>
-  realDocsSelection(`Vendas reais · ${day.split('-').reverse().join('/')}`, h.documents.filter(r => r.date === day));
+  realDocsSelection(`Vendas de exemplo · ${day.split('-').reverse().join('/')}`, h.documents.filter(r => r.date === day));
 
 export function realDailySales(today: Date, days = 14): number[] {
   return Array.from({ length: days }, (_, i) => {
@@ -36,7 +36,7 @@ export function realDailySales(today: Date, days = 14): number[] {
 
 export type RealProductRank = { code: string; unit: string; name: string; quantity: number; value: number };
 
-/** Produtos do período completo 01–13/11 (o PDF de produtos não tem data por linha). */
+/** Produtos do período completo 01–13/11 (o exemplo não tem data por linha de produto). */
 export function realProductRanking(): RealProductRank[] {
   const byKey = new Map<string, RealProductRank>();
   for (const r of h.products) {
@@ -58,7 +58,7 @@ export const realMonthNet = (monthKey: string) => sum(h.documents.filter(r => r.
 
 export const REAL_KPI_IDS = new Set<Kpi['id']>(['sales', 'ticket', 'topProduct']);
 
-/** Substitui Vendas, Ticket médio e Produto mais vendido pelos valores reais. */
+/** Substitui Vendas, Ticket médio e Produto mais vendido pelos valores de exemplo. */
 export function withRealKpis(kpis: Kpi[], period: Period, today: Date): Kpi[] {
   const docs = realDocsIn(period);
   const net = sum(docs, r => r.net);
@@ -72,13 +72,13 @@ export function withRealKpis(kpis: Kpi[], period: Period, today: Date): Kpi[] {
     },
     ticket: {
       id: 'ticket', label: 'Ticket médio', value: docs.length ? net / docs.length : 0, format: 'currency', previous: null, trend: [], target: 'analytics',
-      caption: 'Líquido médio por documento real', selection: sales,
+      caption: 'Líquido médio por documento de exemplo', selection: sales,
     },
     topProduct: {
       id: 'topProduct', label: 'Produto mais vendido', value: leader?.value ?? 0, format: 'currency', previous: null, trend: [], target: 'analytics',
       caption: leader ? `${leader.name} · ${leader.quantity.toLocaleString('pt-BR')} ${leader.unit} · 01–13/11` : 'Sem vendas',
       selection: {
-        title: 'Ranking real de produtos · 01–13/11',
+        title: 'Ranking de exemplo de produtos · 01–13/11',
         columns: [{ key: 'name', label: 'Produto', format: 'text' }, { key: 'unit', label: 'Unidade', format: 'text' }, { key: 'quantity', label: 'Quantidade', format: 'number' }, { key: 'value', label: 'Valor', format: 'currency' }],
         rows: ranking.map(r => ({ id: `${r.code}|${r.unit}`, name: `${r.code} · ${r.name}`, unit: r.unit, quantity: r.quantity, value: r.value })),
       },

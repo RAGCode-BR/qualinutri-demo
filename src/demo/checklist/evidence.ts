@@ -4,6 +4,7 @@ import type { EvidenceRef } from "./types";
 const DB_NAME = "qualinutri-demo-evidence";
 const STORE = "files";
 
+export { open as openEvidenceDatabase };
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined") { reject(new Error("Sem IndexedDB")); return; }
@@ -11,6 +12,7 @@ function open(): Promise<IDBDatabase> {
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Feche outras abas do sistema e tente novamente."));
   });
 }
 

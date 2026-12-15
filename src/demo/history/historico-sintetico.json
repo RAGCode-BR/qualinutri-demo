@@ -1,0 +1,124 @@
+{
+  "period": {
+    "start": "2026-11-01",
+    "end": "2026-11-13"
+  },
+  "sellers": {
+    "901": "Vendedor Exemplo A",
+    "902": "Vendedor Exemplo B"
+  },
+  "products": [
+    {
+      "seller": "901",
+      "code": "DEMO-001",
+      "name": "Produto Exemplo A",
+      "unit": "KG",
+      "manufacturer": "Fabricante Exemplo",
+      "group": "Grupo Exemplo",
+      "quantity": 12.5,
+      "historicalAverage": 2.5,
+      "value": 31.25,
+      "page": 1,
+      "groupFull": "Grupo Exemplo A"
+    },
+    {
+      "seller": "901",
+      "code": "DEMO-002",
+      "name": "Produto Exemplo B",
+      "unit": "SC",
+      "manufacturer": "Fabricante Exemplo",
+      "group": "Grupo Exemplo B",
+      "quantity": 4,
+      "historicalAverage": 20,
+      "value": 80,
+      "page": 1
+    },
+    {
+      "seller": "902",
+      "code": "DEMO-002",
+      "name": "Produto Exemplo B",
+      "unit": "SC",
+      "manufacturer": "Fabricante Exemplo",
+      "group": "Grupo Exemplo B",
+      "quantity": -2,
+      "historicalAverage": 20,
+      "value": -40,
+      "page": 1
+    }
+  ],
+  "documents": [
+    {
+      "seller": "901",
+      "customerCode": "DEMO-C1",
+      "customer": "Cliente Exemplo",
+      "customerFull": "Cliente Exemplo 1",
+      "document": "DEMO-N1",
+      "series": "DEMO",
+      "date": "2026-11-09",
+      "gross": 100,
+      "discount": 5,
+      "expense": 0,
+      "net": 95,
+      "status": "Emitido",
+      "page": 1
+    },
+    {
+      "seller": "901",
+      "customerCode": "DEMO-C2",
+      "customer": "Cliente Exemplo",
+      "customerFull": "Cliente Exemplo 2",
+      "document": "DEMO-N2",
+      "series": "DEMO",
+      "date": "2026-11-12",
+      "gross": 16,
+      "discount": 0,
+      "expense": 0.25,
+      "net": 16.25,
+      "status": "Emitido",
+      "page": 1
+    },
+    {
+      "seller": "902",
+      "customerCode": "DEMO-C1",
+      "customer": "Cliente Exemplo",
+      "customerFull": "Cliente Exemplo 1",
+      "document": "DEMO-N3",
+      "series": "DEMO",
+      "date": "2026-11-13",
+      "gross": -40,
+      "discount": 0,
+      "expense": 0,
+      "net": -40,
+      "status": "Devolução",
+      "page": 1
+    }
+  ],
+  "productTotals": {
+    "901": [
+      16.5,
+      111.25
+    ],
+    "902": [
+      -2,
+      -40
+    ]
+  },
+  "documentTotals": {
+    "901": [
+      16.5,
+      2,
+      116,
+      5,
+      0.25,
+      111.25
+    ],
+    "902": [
+      -2,
+      1,
+      -40,
+      0,
+      0,
+      -40
+    ]
+  }
+}

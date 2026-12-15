@@ -30,19 +30,17 @@ Esse comando executa os testes, a verificação TypeScript, o build de produçã
 
 ## Deploy na Cloudflare
 
-O sistema é publicado como site estático em **Cloudflare Workers**, com deploy automático a cada envio para o GitHub. A configuração fica em `wrangler.jsonc`, e os cabeçalhos de segurança e de cache em `public/_headers`.
+O Worker `qualinutri-demo` usa os arquivos estáticos gerados pelo Vite. A configuração está em `wrangler.jsonc` e os cabeçalhos estão em `public/_headers`.
 
-### Primeira configuração
+O deploy pelo terminal compila a demonstração com `VITE_CLEAN_WORKSPACE=1` e verifica o JavaScript público antes do envio. Os registros criados na demo ficam no armazenamento do navegador, separado por endereço do site.
 
-1. Crie um repositório no GitHub e envie o projeto. `.env.local`, `.env.supabase-cli` e as pastas locais já estão no `.gitignore`.
-2. No painel da Cloudflare, abra **Workers & Pages → Create → Import a repository** e escolha o repositório.
-3. Confira as opções de build:
-   - **Build command:** `npm run build`
-   - **Deploy command:** `npx wrangler deploy`
-   - **Root directory:** `/`
-4. Salve e rode o primeiro deploy. O endereço fica no formato `https://qualinutri-demo.<sua-conta>.workers.dev`.
+### Transferência de HTTP para HTTPS
 
-Depois disso, cada envio para a branch principal gera um novo deploy. Um domínio próprio pode ser ligado em **Settings → Domains & Routes**, sem mudanças no código.
+A página `/transferencia.html` funciona sem iniciar a demo e sem acessar o Supabase. Em uma versão que já inclua a ferramenta, feche as outras abas da demo e abra a página no endereço **HTTP** que contém os dados. Baixe a cópia e abra a mesma página em **HTTPS** para restaurá-la. Use o mesmo navegador e perfil em que os dados foram gravados. Depois de restaurar, confira os cadastros, orçamentos e arquivos na demo e guarde a cópia até concluir a validação.
+
+A cópia inclui a área de trabalho, cadastros importados, arquivos originais e evidências que foram gravados no navegador. O limite é de 128 MiB por arquivo. A cópia não tem senha e deve ficar em local seguro. Se o destino já tiver registros diferentes, a recuperação é interrompida. Se a gravação falhar durante a recuperação, conserve a mesma cópia para tentar novamente.
+
+Antes de ativar um redirecionamento em produção, valide a etapa de exportação no endereço de origem enquanto ele ainda estiver disponível. A transferência usa o navegador, não exige migration SQL e não altera os dados do sistema principal.
 
 ### Comandos locais
 
@@ -52,6 +50,8 @@ npm run deploy               # compila e publica direto pelo terminal (exige npx
 ```
 
 A versão do Node usada no build está em `.node-version`.
+
+Para publicar a cada push, conecte o repositório em **Workers & Pages → qualinutri-demo → Settings → Builds**, selecione a branch `main` e configure `npm test` como comando de build e `npm run deploy` como comando de deploy.
 
 ## Supabase
 

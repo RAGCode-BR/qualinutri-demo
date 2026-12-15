@@ -1,11 +1,11 @@
 /**
- * Atalhos para os dados reais dos PDFs TGA (01–13/11/2026), sempre em Relatórios.
- * Cada atalho corresponde a um dos relatórios recebidos:
- * - vendas-vendedor: vendedor 11-26.pdf, totais por vendedor
- * - vendas-produto:  produtos 11-26.pdf, produtos vendidos por vendedor
- * - vendas-periodo:  vendedor 11-26.pdf, vendas gerais documento a documento
- * - reconcile:       conferência entre os dois PDFs
- * - scenario:        simulação comercial com produtos reais
+ * Atalhos do histórico de exemplo (01–13/11/2026), disponíveis em Relatórios.
+ * Cada atalho abre um recorte do exemplo:
+ * - vendas-vendedor: Exemplo de documentos, totais por vendedor
+ * - vendas-produto:  Exemplo de produtos, produtos vendidos por vendedor
+ * - vendas-periodo:  Exemplo de documentos, vendas gerais documento a documento
+ * - reconcile:       conferência entre Exemplos de relatórios
+ * - scenario:        simulação comercial com produtos de exemplo
  */
 export type RealReportId = 'vendas-vendedor' | 'vendas-produto' | 'vendas-periodo';
 export type RealTarget =
@@ -15,17 +15,17 @@ export type RealTarget =
 export type RealShortcut = { key: string; label: string; source: string; hint: string; target: RealTarget };
 
 export const REAL_SHORTCUTS: RealShortcut[] = [
-  { key: 'sellers', label: 'Vendas por vendedor', source: 'vendedor 11-26.pdf', hint: '13 vendedores · documentos, KG, SC e líquido', target: { kind: 'report', id: 'vendas-vendedor' } },
-  { key: 'products', label: 'Produtos por vendedor', source: 'produtos 11-26.pdf', hint: '43 produtos · quantidade, preço médio e valor', target: { kind: 'report', id: 'vendas-produto' } },
-  { key: 'documents', label: 'Vendas gerais', source: 'vendedor 11-26.pdf', hint: '134 documentos · cliente, série, emissão e status', target: { kind: 'report', id: 'vendas-periodo' } },
-  { key: 'reconcile', label: 'Conferência dos PDFs', source: 'os dois PDFs', hint: 'Totais, subtotais e diferenças entre os relatórios', target: { kind: 'history', tab: 'reconcile' } },
-  { key: 'scenario', label: 'Cenário simulado', source: 'produtos reais', hint: 'Teste vendas com produtos reais e preços informados', target: { kind: 'history', tab: 'scenario' } },
+  { key: 'sellers', label: 'Vendas por vendedor', source: 'Exemplo de documentos', hint: 'Documentos, KG, SC e líquido', target: { kind: 'report', id: 'vendas-vendedor' } },
+  { key: 'products', label: 'Produtos por vendedor', source: 'Exemplo de produtos', hint: 'Quantidade, preço médio e valor', target: { kind: 'report', id: 'vendas-produto' } },
+  { key: 'documents', label: 'Vendas gerais', source: 'Exemplo de documentos', hint: 'Cliente, série, emissão e status', target: { kind: 'report', id: 'vendas-periodo' } },
+  { key: 'reconcile', label: 'Conferência dos totais', source: 'Exemplos de relatórios', hint: 'Totais, subtotais e diferenças entre os relatórios', target: { kind: 'history', tab: 'reconcile' } },
+  { key: 'scenario', label: 'Cenário simulado', source: 'produtos de exemplo', hint: 'Teste vendas com produtos de exemplo e preços informados', target: { kind: 'history', tab: 'scenario' } },
 ];
 
 let pending: RealTarget | null = null;
 const listeners = new Set<(target: RealTarget) => void>();
 
-/** Leva a Relatórios já no relatório real pedido (funciona mesmo com Relatórios aberto). */
+/** Leva a Relatórios já no relatório de exemplo pedido (funciona mesmo com Relatórios aberto). */
 export function openReal(target: RealTarget, navigate: (tab: 'analytics') => void) {
   pending = target;
   listeners.forEach((listener) => listener(target));

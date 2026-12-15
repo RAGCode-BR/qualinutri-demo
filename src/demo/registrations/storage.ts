@@ -2,6 +2,7 @@ import type { TgaParty, TgaPreview } from "./tga";
 
 type ImportEntry = { id: string; fileName: string; importedAt: string; count: number; file: Blob };
 const databaseName = "qualinutri-registrations-v1";
+export { open as openRegistrationDatabase };
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(databaseName, 1);

@@ -152,7 +152,7 @@ export function AppHeader({ activeTab, menuOpen, collapsed, badges = {}, alertCo
   );
 }
 
-/** Chave discreta: alterna entre todos os dados da demonstração e somente os dados reais (PDFs TGA). */
+/** Chave discreta: alterna entre todos os dados da demonstração e somente o histórico de exemplo. */
 function RealOnlySwitch() {
   const realOnly = useRealOnly();
   if (cleanWorkspaceEnabled) return <span className="muted">Dados locais</span>;
@@ -161,13 +161,13 @@ function RealOnlySwitch() {
       type="button"
       role="switch"
       aria-checked={realOnly}
-      aria-label="Somente dados reais"
+      aria-label="Somente histórico de exemplo"
       className={`real-toggle${realOnly ? " is-on" : ""}`}
-      title={realOnly ? "Mostrando somente o histórico real. Clique para ver também os dados da demonstração." : "Mostrando dados da demonstração. Clique para ver somente os dados reais."}
+      title={realOnly ? "Mostrando somente o histórico de exemplo. Clique para ver também os dados da demonstração." : "Mostrando dados da demonstração. Clique para ver somente os dados reais."}
       onClick={() => setRealOnly(!realOnly)}
     >
       <span className="real-toggle-track" aria-hidden="true"><span /></span>
-      <span className="real-toggle-label">{realOnly ? "Só dados reais" : "Demonstração"}</span>
+      <span className="real-toggle-label">{realOnly ? "Só histórico" : "Demonstração"}</span>
     </button>
   );
 }
