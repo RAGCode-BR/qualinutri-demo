@@ -1,3 +1,4 @@
+import { deliveryPlace, type AddressRow, type CustomerAddress } from "../domain/customers/addresses";
 import { supabase } from "../lib/supabase";
 import type { Packing, PalletSettings } from "../domain/loads/summarizeLoad";
 import type { Database, Json } from "../types/database.types";
@@ -123,7 +124,7 @@ export type LoadDetailItem = {
     quote_number: number;
     customer_id: string | null;
     customer_name_snapshot: string | null;
-    customers: { phone: string | null; address: Json | null } | null;
+    customers: { phone: string | null; /** Local de entrega. */ address: CustomerAddress & { name: string } } | null;
   } | null;
 };
 
@@ -135,13 +136,21 @@ export async function getLoad(loadId: string): Promise<LoadDetail> {
     client.from("loads").select("*").eq("id", loadId).single(),
     client
       .from("load_items")
-      .select("id, quote_item_id, quote_id, quantity, weight_kg_snapshot, packing, stop_order, quote_items(product_name_snapshot, display_order), quotes(quote_number, customer_id, customer_name_snapshot, customers(phone, address))")
+      .select("id, quote_item_id, quote_id, quantity, weight_kg_snapshot, packing, stop_order, quote_items(product_name_snapshot, display_order), quotes(quote_number, customer_id, customer_name_snapshot, customers(phone, address, delivery_addresses))")
       .eq("load_id", loadId),
   ]);
   if (loadResult.error || !loadResult.data) throw toLoadError(loadResult.error, "Não foi possível abrir a carga.");
   if (itemsResult.error || !itemsResult.data) throw toLoadError(itemsResult.error, "Não foi possível abrir a carga.");
-  const items = (itemsResult.data as unknown as LoadDetailItem[])
-    .map((item) => ({ ...item, weight_kg_snapshot: Number(item.weight_kg_snapshot) }))
+  type Source = Omit<LoadDetailItem, "quotes"> & { quotes: (Omit<NonNullable<LoadDetailItem["quotes"]>, "customers"> & { customers: (AddressRow & { phone: string | null }) | null }) | null };
+  const items = (itemsResult.data as unknown as Source[])
+    .map((item): LoadDetailItem => {
+      const customer = item.quotes?.customers;
+      const place = deliveryPlace(customer);
+      return {
+        ...item, weight_kg_snapshot: Number(item.weight_kg_snapshot),
+        quotes: item.quotes && { ...item.quotes, customers: customer ? { phone: place.phone || customer.phone, address: place } : null },
+      };
+    })
     .sort((a, b) => a.stop_order - b.stop_order
       || (a.quotes?.quote_number ?? 0) - (b.quotes?.quote_number ?? 0)
       || (a.quote_items?.display_order ?? 0) - (b.quote_items?.display_order ?? 0));

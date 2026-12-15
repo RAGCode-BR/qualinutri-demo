@@ -1,3 +1,4 @@
+import { saleSeller } from "../../../domain/quotes/saleSeller";
 import logoUrl from "../../../assets/qualinutri-logo.svg";
 import { guessDocumentKind } from "../../../domain/documents/brazilianDocument";
 import { calculateOrderWeight } from "../../../domain/order/orderWeight";
@@ -12,7 +13,7 @@ export function QuoteDocument({ tables, quoteId }: { tables: DemoTables; quoteId
   const quote = tables.quotes.find((item) => item.id === quoteId);
   if (!quote) return null;
   const items = tables.quote_items.filter((item) => item.quote_id === quoteId).sort((a, b) => a.display_order - b.display_order);
-  const seller = tables.profiles.find((profile) => profile.id === quote.created_by);
+  const seller = tables.profiles.find((profile) => profile.id === saleSeller(quote));
   const sellerName = seller ? seller.displayName || seller.login : null;
   const paymentMode = quote.payment_mode === "installments" || quote.payment_mode === "single" ? quote.payment_mode : null;
   const termLabels = [...new Set(items.map((item) => item.payment_term_snapshot).filter((label): label is string => Boolean(label)))];

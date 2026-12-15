@@ -53,3 +53,12 @@ test("subscribe é avisado a cada write", async () => {
   db.write(() => {});
   expect(spy).toHaveBeenCalledTimes(1);
 });
+
+test("retira o desconto de exemplo também dos dados já gravados e mantém os demais pedidos", async () => {
+  const db = await loadDb();
+  const initial = db.read().erp.approvals;
+  expect(initial.some((item) => item.kind === "desconto")).toBe(false);
+  const titles = initial.map((item) => item.title);
+  db.write((t) => { t.erp.approvals.unshift({ ...t.erp.approvals[0], id: "old-example", kind: "desconto", title: "Desconto de R$ 1,00 para arredondar o pedido #1131" }); });
+  expect((await loadDb()).read().erp.approvals.map((item) => item.title)).toEqual(titles);
+});

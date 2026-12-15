@@ -11,6 +11,8 @@ export type Installment = {
   dueDate: string;
   amount: number;
   paidAt: string | null;
+  /** Descontado no banco: a empresa já recebeu o valor. */
+  anticipated: boolean;
   /** Só nas contas avulsas: o que está sendo cobrado. */
   description?: string;
 };
@@ -46,7 +48,20 @@ export function installmentsFor(label: string | null, mode: string | null, total
   }));
 }
 
-/** Contas a receber simuladas a partir dos vendas confirmadas. */
+/** Nada mais a receber do cliente: teve baixa ou venceu já descontado no banco. */
+export function isSettled(item: Installment, todayKey: string) {
+  return Boolean(item.paidAt) || (item.anticipated && item.dueDate < todayKey);
+}
+
+/** Regra única de parcela em atraso, usada nas telas, nos alertas e no score. */
+export function isLate(item: Installment, todayKey: string) {
+  return item.dueDate < todayKey && !isSettled(item, todayKey);
+}
+
+/**
+ * Contas a receber das vendas confirmadas. Uma parcela só conta como paga com baixa registrada;
+ * a exceção são as vendas fictícias da demonstração (erp.simulatedSales), que simulam o pagamento.
+ */
 export function receivables(tables: DemoTables, today: Date): Installment[] {
   const todayKey = isoDate(today);
   const firstItem = new Map<string, string | null>();
@@ -54,12 +69,15 @@ export function receivables(tables: DemoTables, today: Date): Installment[] {
     if (!firstItem.has(item.quote_id) || item.display_order === 0) firstItem.set(item.quote_id, item.payment_term_snapshot);
   }
   const receipts = new Map((tables.erp?.receipts ?? []).map((item) => [item.key, item.paidAt]));
+  const anticipated = new Set((tables.erp?.anticipations ?? []).flatMap((batch) => batch.titles.map((title) => title.key)));
+  const simulated = new Set(tables.erp?.simulatedSales ?? []);
   const list: Installment[] = [];
   for (const quote of tables.quotes) {
     if (quote.status !== "approved" || !quote.approved_at) continue;
     const parts = installmentsFor(firstItem.get(quote.id) ?? null, quote.payment_mode, quote.grand_total, quote.approved_at);
     parts.forEach((part, index) => {
-      const late = stableHash(`${quote.id}:${index}`) % 100 < 8;
+      const key = `${quote.id}:${index + 1}`;
+      const simulatedPayment = simulated.has(quote.id) && part.dueDate < todayKey && stableHash(`${quote.id}:${index}`) % 100 >= 8;
       list.push({
         quoteId: quote.id,
         quoteNumber: quote.quote_number,
@@ -68,12 +86,13 @@ export function receivables(tables: DemoTables, today: Date): Installment[] {
         of: parts.length,
         dueDate: part.dueDate,
         amount: part.amount,
-        paidAt: receipts.get(`${quote.id}:${index + 1}`) ?? (part.dueDate < todayKey && !late ? part.dueDate : null),
+        paidAt: receipts.get(key) ?? (simulatedPayment ? part.dueDate : null),
+        anticipated: anticipated.has(key),
       });
     });
   }
   for (const extra of tables.erp?.extraReceivables ?? []) {
-    list.push({ quoteId: `avulso:${extra.id}`, quoteNumber: 0, customer: extra.customer, number: 1, of: 1, dueDate: extra.dueDate, amount: extra.amount, paidAt: receipts.get(`avulso:${extra.id}:1`) ?? null, description: extra.description });
+    list.push({ quoteId: `avulso:${extra.id}`, quoteNumber: 0, customer: extra.customer, number: 1, of: 1, dueDate: extra.dueDate, amount: extra.amount, paidAt: receipts.get(`avulso:${extra.id}:1`) ?? null, anticipated: anticipated.has(`avulso:${extra.id}:1`), description: extra.description });
   }
   return list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }

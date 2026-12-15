@@ -21,6 +21,8 @@ export function snapshotToRows(snapshot: QuoteSnapshot, meta: QuoteRowMeta): { q
     created_at: meta.createdAt,
     updated_at: meta.createdAt,
     created_by: meta.createdBy,
+    seller_id: null,
+    second_seller_id: null,
     updated_by: null,
     issued_at: null,
     approved_at: null,

@@ -1,19 +1,28 @@
+import { can } from "../../domain/access/permissions";
 import { validatePhone } from "../../domain/contacts/brazilianPhone";
 import { validateDocument } from "../../domain/documents/brazilianDocument";
+import { addressColumns, addressProblems, toAddresses } from "../../domain/customers/addresses";
+import { formatProblems, identificationColumns, nextCustomerCode, requiredProblems, toIdentification } from "../../domain/customers/identification";
+import { observationColumns, observationProblems, toObservations } from "../../domain/customers/observations";
+import { personalColumns, personalProblems, toPersonal } from "../../domain/customers/personal";
+import { referenceColumns, referenceProblems, toReferences } from "../../domain/customers/references";
+import { salesLinkColumns, salesLinkProblems, sellersChanged, SUGGESTED_LINKS, toSalesLinks, type SuggestedLink } from "../../domain/customers/salesLinks";
+import { taxColumns, taxProblems, toTax } from "../../domain/customers/tax";
 import type { CustomerInput } from "../../types/customer";
 import type { Json } from "../../types/database.types";
-import { getDemoViewer } from "../app/session";
+import { getDemoViewer, viewerName } from "../app/session";
 import { clone, db, simulateLatency } from "../store/db";
-import { newId } from "../store/ids";
+import { isoDate, newId, today } from "../store/ids";
 import type { Row } from "../store/types";
-import { nowIso, requireSeller } from "./common";
+import { nowIso, requirePermission } from "./common";
 import { listParties } from "../registrations/storage";
-import { isCustomer } from "../registrations/tga";
-import { partyCustomer } from "../registrations/customer";
+import { isCustomer, isSupplier } from "../registrations/tga";
+import { emptyCustomerBlocks, partyCustomer } from "../registrations/customer";
 
 export type Customer = Row<"customers">;
 
-export type CustomerSummary = Pick<Customer, "id" | "legal_name" | "trade_name" | "document" | "phone" | "email" | "active" | "legacy_code"> & {
+export type CustomerSummary = Pick<Customer, "id" | "code" | "legal_name" | "trade_name" | "document" | "phone" | "email" | "active" | "legacy_code" | "person_type" | "ie_indicator" | "state_registration" | "rg" | "whatsapp"> & {
+  street: string | null;
   city: string | null;
   document_raw: string | null;
 };
@@ -54,9 +63,39 @@ function basePayload(input: CustomerInput) {
     legal_name: legalName,
     trade_name: input.tradeName?.trim() || null,
     email: input.email?.trim() || null,
-    ...(input.address !== undefined && { address: input.address }),
+    ...(input.addresses && addressColumns(input.addresses)),
+    ...(input.personal && personalColumns(input.personal)),
+    ...(input.observations && observationColumns(input.observations)),
+    ...(input.references && referenceColumns(input.references)),
+    ...(input.tax && taxColumns(input.tax)),
+    ...(input.salesLinks && salesLinkColumns(input.salesLinks)),
     notes: input.notes?.trim() || null,
+    ...(input.identification && identificationColumns(input.identification)),
   };
+}
+
+/** A mesma conferência da tela, para nada passar sem ela. */
+function checkInput(input: CustomerInput, saved: Customer | null) {
+  const day = isoDate(today());
+  const [problem] = [
+    ...(input.identification && !saved ? requiredProblems(input.identification, input) : []),
+    ...(input.identification ? formatProblems(input.identification, saved && toIdentification(saved, day), day) : []),
+    ...(input.addresses ? addressProblems(input.addresses, saved && toAddresses(saved)) : []),
+    ...(input.personal ? personalProblems(input.personal, saved && toPersonal(saved.personal_details), day) : []),
+    ...(input.observations ? observationProblems(input.observations, saved && toObservations(saved), day) : []),
+    ...(input.references ? referenceProblems(input.references, saved && toReferences(saved.customer_references)) : []),
+    ...(input.tax ? taxProblems(input.tax, saved && toTax(saved.tax_details)) : []),
+    ...(input.salesLinks ? salesLinkProblems(input.salesLinks) : []),
+  ];
+  if (problem) throw new CustomerServiceError(problem.message);
+  if (input.salesLinks && sellersChanged(input.salesLinks, saved) && !can(getDemoViewer(), "customers.seller")) {
+    throw new CustomerServiceError("Somente administradores podem definir o vendedor do cliente.");
+  }
+}
+
+/** Campos da aba "Identificação" ainda sem preenchimento. */
+export function blankIdentification(registeredOn: string) {
+  return { ...identificationColumns(toIdentification(undefined, registeredOn)), registered_on: registeredOn };
 }
 
 async function ensureUniqueDocument(document: string | null, exceptId: string | null) {
@@ -69,6 +108,7 @@ async function ensureUniqueDocument(document: string | null, exceptId: string | 
 export function toSummary(customer: Customer): CustomerSummary {
   return {
     id: customer.id,
+    code: customer.code ?? customer.legacy_code,
     legal_name: customer.legal_name,
     trade_name: customer.trade_name,
     document: customer.document,
@@ -76,53 +116,76 @@ export function toSummary(customer: Customer): CustomerSummary {
     email: customer.email,
     active: customer.active,
     legacy_code: customer.legacy_code,
+    person_type: customer.person_type ?? null,
+    ie_indicator: customer.ie_indicator ?? null,
+    state_registration: customer.state_registration ?? null,
+    rg: customer.rg ?? null,
+    whatsapp: customer.whatsapp ?? null,
+    street: field(customer.address, "street"),
     city: field(customer.address, "city"),
     document_raw: field(customer.legacy_details, "document_raw"),
   };
 }
 
+/** O que o gatilho customers_log_note faz no banco: põe a nova observação no histórico, com autor e data. */
+function logNote(customer: Customer) {
+  const history = Array.isArray(customer.notes_history) ? customer.notes_history : [];
+  customer.notes_history = customer.note_entry
+    ? [...history, { id: newId(), at: nowIso(), author_id: getDemoViewer().id, author: viewerName(), text: customer.note_entry }] : history;
+  customer.note_entry = null;
+}
+
 export async function createCustomer(input: CustomerInput): Promise<Customer> {
-  requireSeller(CustomerServiceError);
+  requirePermission("customers.edit", CustomerServiceError);
+  checkInput(input, null);
   const payload = basePayload(input);
   const document = toValidDocument(input.document);
   const phone = toValidPhone(input.phone);
-  await ensureUniqueDocument(document, null);
+  if (input.identification?.active !== false) await ensureUniqueDocument(document, null);
+  const code = await newCustomerCode();
   await simulateLatency(null);
   const at = nowIso();
   const customer: Customer = {
-    id: newId(), ...payload, address: payload.address ?? null, document, phone, active: true,
+    ...blankIdentification(isoDate(today())), ...emptyCustomerBlocks, id: newId(), code, ...payload, document, phone,
     legacy_code: null, legacy_details: null, created_at: at, updated_at: at, created_by: getDemoViewer().id, updated_by: null,
   };
+  logNote(customer);
   db.write((tables) => { tables.customers.push(customer); });
   return clone(customer);
 }
 
 export async function updateCustomer(id: string, input: CustomerInput, previous?: Pick<Customer, "document" | "phone">): Promise<Customer> {
-  requireSeller(CustomerServiceError);
-  await getCustomer(id);
+  requirePermission("customers.edit", CustomerServiceError);
+  const saved = await getCustomer(id);
+  checkInput(input, saved);
   const payload = {
     ...basePayload(input),
     ...(changed(input.document, previous?.document) && { document: toValidDocument(input.document) }),
     ...(changed(input.phone, previous?.phone) && { phone: toValidPhone(input.phone) }),
   };
-  if ("document" in payload) await ensureUniqueDocument(payload.document ?? null, id);
+  const active = input.identification?.active ?? saved.active;
+  if (active && ("document" in payload || !saved.active)) await ensureUniqueDocument("document" in payload ? payload.document ?? null : saved.document, id);
+  const code = saved.code ?? saved.legacy_code ?? await newCustomerCode();
   await simulateLatency(null);
   let updated: Customer | undefined;
   db.write((tables) => {
     const index = tables.customers.findIndex((customer) => customer.id === id);
     if (index < 0) return;
-    updated = { ...tables.customers[index], ...payload, updated_at: nowIso(), updated_by: getDemoViewer().id };
+    updated = { ...tables.customers[index], ...payload, code, updated_at: nowIso(), updated_by: getDemoViewer().id };
+    logNote(updated);
     tables.customers[index] = updated;
+    // A consulta ao SINTEGRA vale para a inscrição consultada; trocada a inscrição, ela não serve mais.
+    if (input.identification) tables.erp.ie = tables.erp.ie.filter((item) => item.customerId !== id || item.ie === updated?.state_registration);
   });
   if (!updated) throw new CustomerServiceError("Cliente não encontrado ou indisponível.");
   return clone(updated);
 }
 
 export async function listCustomers(includeInactive = false): Promise<CustomerSummary[]> {
-  requireSeller(CustomerServiceError);
+  requirePermission("customers.view", CustomerServiceError);
   const imported = (await listParties()).filter(isCustomer).map(partyCustomer);
   return simulateLatency(() => {
-    requireSeller(CustomerServiceError);
+    requirePermission("customers.view", CustomerServiceError);
     return [...new Map([...imported, ...db.read().customers].map(row => [row.id, row])).values()]
       .filter((customer) => includeInactive || customer.active)
       .map(toSummary)
@@ -131,7 +194,7 @@ export async function listCustomers(includeInactive = false): Promise<CustomerSu
 }
 
 export async function getCustomer(id: string): Promise<Customer> {
-  requireSeller(CustomerServiceError);
+  requirePermission("customers.view", CustomerServiceError);
   if (!db.read().customers.some(row => row.id === id)) {
     const imported = (await listParties()).find(row => row.id === id && isCustomer(row));
     if (imported) db.write(tables => {
@@ -141,16 +204,60 @@ export async function getCustomer(id: string): Promise<Customer> {
   return simulateLatency(() => {
     const customer = db.read().customers.find((item) => item.id === id);
     if (!customer) throw new CustomerServiceError("Cliente não encontrado ou indisponível.");
-    return clone(customer);
+    // Clientes da demonstração de antes deste campo já tinham a inscrição no Fiscal.
+    const stateRegistration = customer.state_registration ?? db.read().erp.ie.find((item) => item.customerId === id)?.ie ?? null;
+    return { ...clone(customer), state_registration: customer.ie_indicator ? customer.state_registration : stateRegistration };
+  });
+}
+
+async function newCustomerCode() {
+  return nextCustomerCode((await listCustomers(true)).map((customer) => customer.code));
+}
+
+export type CustomerSuggestions = { activities: string[]; regions: string[]; links: Record<SuggestedLink, string[]> };
+
+/** Valores já usados nos cadastros, para sugerir ao digitar. As regiões começam pelas da tabela de frete. */
+export async function listCustomerSuggestions(): Promise<CustomerSuggestions> {
+  requirePermission("customers.view", CustomerServiceError);
+  // Transportadoras já cadastradas como fornecedor, reconhecidas pelo nome.
+  const carriers = (await listParties()).filter((party) => isSupplier(party) && /transport|logist|logíst|\bcargas?\b|\bfretes?\b/i.test(party.name)).map((party) => party.name);
+  return simulateLatency(() => {
+    const { customers, catalog, payables } = db.read();
+    const links = customers.map(toSalesLinks);
+    const known: Partial<Record<SuggestedLink, (string | undefined)[]>> = {
+      carrier: [...carriers, ...payables.filter((item) => item.category === "Frete").map((item) => item.supplier)],
+      cost_center: payables.map((item) => item.costCenter),
+    };
+    const unique = (values: (string | null | undefined)[]) => [...new Set(values.filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    return {
+      activities: unique(customers.map((row) => row.activity)),
+      regions: unique([...catalog.regionalFreightRates.map((rate) => rate.location), ...customers.map((row) => row.delivery_region)]),
+      links: Object.fromEntries(SUGGESTED_LINKS.map((field) => [field, unique([...(known[field] ?? []), ...links.map((row) => row[field])])])) as CustomerSuggestions["links"],
+    };
   });
 }
 
 export async function deactivateCustomer(id: string): Promise<void> {
-  requireSeller(CustomerServiceError);
+  requirePermission("customers.edit", CustomerServiceError);
   await getCustomer(id);
   await simulateLatency(null);
   db.write((tables) => {
     const customer = tables.customers.find((item) => item.id === id);
     if (customer) { customer.active = false; customer.updated_at = nowIso(); }
   });
+}
+
+/** Só o administrador; a mesma regra de delete_customer_note no banco. */
+export async function deleteCustomerNote(customerId: string, noteId: string): Promise<void> {
+  requirePermission("customers.deleteNotes", CustomerServiceError);
+  await simulateLatency(null);
+  let found = false;
+  db.write((tables) => {
+    const customer = tables.customers.find((item) => item.id === customerId);
+    if (!customer || !Array.isArray(customer.notes_history)) return;
+    const kept = customer.notes_history.filter((note) => !(note && typeof note === "object" && !Array.isArray(note) && note.id === noteId));
+    found = kept.length < customer.notes_history.length;
+    customer.notes_history = kept;
+  });
+  if (!found) throw new CustomerServiceError("Esta observação já foi apagada.");
 }

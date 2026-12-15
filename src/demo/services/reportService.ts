@@ -1,3 +1,4 @@
+import { saleSeller } from "../../domain/quotes/saleSeller";
 import type { DateRange } from "../../features/reports/reportPeriod";
 import { getDemoViewer } from "../app/session";
 import { db, simulateLatency } from "../store/db";
@@ -41,7 +42,7 @@ export async function loadSalesReport(range: DateRange): Promise<SalesReport> {
     const own = viewer.role === "comercial";
     const sold = tables.quotes.filter((quote) => quote.status === "approved" && quote.approved_at
       && isoDate(new Date(quote.approved_at)) >= range.from && isoDate(new Date(quote.approved_at)) <= range.to
-      && (!own || quote.created_by === viewer.id));
+      && (!own || saleSeller(quote) === viewer.id));
     const soldIds = new Set(sold.map((quote) => quote.id));
     const items = tables.quote_items.filter((item) => soldIds.has(item.quote_id));
     const customers = new Map<string, RankingRow>();
@@ -53,7 +54,7 @@ export async function loadSalesReport(range: DateRange): Promise<SalesReport> {
       row.revenue += quote.product_subtotal;
       row.orders += 1;
       customers.set(key, row);
-      const profile = tables.profiles.find((item) => item.id === quote.created_by);
+      const profile = tables.profiles.find((item) => item.id === saleSeller(quote));
       const sellerName = profile ? profile.displayName || profile.login : "Usuário removido";
       const seller = sellers.get(sellerName) ?? { name: sellerName, revenue: 0, orders: 0 };
       seller.revenue += quote.product_subtotal;

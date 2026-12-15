@@ -3,16 +3,14 @@ import { createPortal } from "react-dom";
 import logoUrl from "../../assets/qualinutri-logo.svg";
 import type { LoadDetail, LoadDetailItem, LoadStatus } from "../../services/loadService";
 import { formatNumber } from "../../utils/formatters";
-import { sourceField } from "../customers/customerSourceFields";
+import { cityLine, streetLine } from "../../domain/customers/addresses";
 import { formatDate, formatKg, formatPlate, loadStatusLabels, packingLabels } from "./loadModel";
 
 type Stop = { order: number; items: LoadDetailItem[] };
 
 function customerPlace(item: LoadDetailItem) {
   const customer = item.quotes?.customers;
-  const address = customer?.address ?? null;
-  const city = [sourceField(address, "city"), sourceField(address, "state")].filter(Boolean).join("/");
-  return [sourceField(address, "street"), city, customer?.phone].filter(Boolean).join(" · ");
+  return customer && [customer.address.name, streetLine(customer.address), customer.address.district, cityLine(customer.address), customer.phone].filter(Boolean).join(" · ");
 }
 
 /**

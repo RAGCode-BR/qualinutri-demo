@@ -1,6 +1,8 @@
 import type { Json } from "../../types/database.types";
 import type { DemoUser, Row } from "../store/types";
-import { addDays, isoDateTime, seededId } from "../store/ids";
+import { identificationColumns, toIdentification } from "../../domain/customers/identification";
+import { emptyCustomerBlocks } from "../registrations/customer";
+import { addDays, isoDate, isoDateTime, seededId } from "../store/ids";
 import { chance, int, pick, type Rng } from "./random";
 
 export const DEMO_ADMIN_ID = "demo-admin";
@@ -65,12 +67,17 @@ export function buildCustomers(rng: Rng, today: Date): { customers: Row<"custome
     const phone = `(66) 9${int(rng, 8100, 9999)}-${int(rng, 1000, 9999)}`;
     const address: Json = { street: `${pick(rng, streets)}${int(rng, 10, 900)}`, complement: null, district: "Zona rural", city, state: "MT", postal_code: `78${int(rng, 100, 599)}-${int(rng, 100, 999)}` };
     customers.push({
+      ...identificationColumns(toIdentification(undefined, isoDate(createdAt))),
+      registered_on: isoDate(createdAt),
+      person_type: isCompany ? "juridica" : "fisica",
+      code: `C${String(customers.length + 1).padStart(5, "0")}`,
       id,
       legal_name: legalName,
       trade_name: isCompany ? null : (chance(rng, 0.6) ? `Fazenda ${pick(rng, farmWords)}` : null),
       document: isCompany ? fakeCnpj(rng) : fakeCpf(rng),
       phone,
       email: chance(rng, 0.5) ? `${legalName.split(" ")[0].normalize("NFD").replace(/[^a-zA-Z]/g, "").toLowerCase()}${int(rng, 1, 99)}@exemplo.com.br` : null,
+      ...emptyCustomerBlocks,
       address,
       notes: null,
       active: index % 23 !== 7,

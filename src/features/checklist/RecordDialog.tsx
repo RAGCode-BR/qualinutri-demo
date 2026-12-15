@@ -138,7 +138,7 @@ export function RecordDialog({ tabId, record, presetTarget, readOnly = false, on
 
   const Icon = tab.icon;
   return (
-    <dialog ref={ref} className="ck-dialog" aria-labelledby="ck-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className="ck-dialog" aria-labelledby="ck-dialog-title" onCancel={(event) => { if (event.target !== ref.current) return; event.preventDefault(); onClose(); }}>
       <form className="ck-dialog-inner" onSubmit={(event) => { event.preventDefault(); if (!readOnly) void save(); }}>
         <header className="ck-dialog-head">
           <span className="mega-icon"><Icon size={20} aria-hidden="true" /></span>

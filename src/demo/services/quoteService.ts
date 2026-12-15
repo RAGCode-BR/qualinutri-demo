@@ -1,11 +1,15 @@
 import { deductSaleStock, restoreSaleStock } from "./saleStock";
 import type { QuoteSnapshot, QuoteSnapshotItem } from "../../types/quote";
+import { readSaleDiscount } from "../../domain/quotes/saleDiscount";
+import { saleSeller } from "../../domain/quotes/saleSeller";
 import { getDemoViewer } from "../app/session";
 import { snapshotToRows } from "../quotes/rows";
 import { clone, db, simulateLatency } from "../store/db";
 import { newId } from "../store/ids";
-import type { Row } from "../store/types";
+import type { DemoTables, Row } from "../store/types";
 import { nowIso } from "./common";
+import { checkSaleCredit, consumeRelease } from "./customerCreditService";
+import { bindRelease, DiscountReleaseError, requireRelease } from "./releasePasswordService";
 
 type QuoteRow = Row<"quotes">;
 type QuoteItemRow = Row<"quote_items">;
@@ -46,6 +50,26 @@ function validateSnapshot(snapshot: QuoteSnapshot) {
   if (snapshot.notes && snapshot.notes.length > 1000) throw new QuoteServiceError("As observações aceitam até 1.000 caracteres.");
 }
 
+/** Vendedores fixos do cliente, se ainda estiverem ativos; o que o gatilho quotes_set_sellers faz no banco. */
+function customerSellers(tables: DemoTables, customerId: string | null): Pick<QuoteRow, "seller_id" | "second_seller_id"> {
+  const customer = tables.customers.find((item) => item.id === customerId);
+  const active = (id: string | null | undefined) => tables.profiles.some((profile) => profile.id === id && profile.active) ? id! : null;
+  return { seller_id: active(customer?.seller_id), second_seller_id: active(customer?.second_seller_id) };
+}
+
+/**
+ * Recusa a venda que o crédito do cliente não permite. Chamar antes de mudar qualquer dado;
+ * devolve quem precisa ter a liberação baixada depois da venda confirmada.
+ */
+function requireCredit(tables: DemoTables, quote: QuoteRow, items: QuoteItemRow[]): string | null {
+  if (!quote.customer_id) return null;
+  const first = items.find((item) => item.display_order === 0) ?? items[0];
+  const { blocks, released } = checkSaleCredit(tables, { customerId: quote.customer_id, term: first?.payment_term_snapshot ?? null, mode: quote.payment_mode, total: Number(quote.grand_total) });
+  if (!blocks.length) return null;
+  if (!released) throw new QuoteServiceError(`Venda bloqueada. ${blocks.join(" ")} Peça a liberação com a senha de um administrador.`);
+  return quote.customer_id;
+}
+
 export async function createQuote(snapshot: QuoteSnapshot) {
   requireWriter();
   validateSnapshot(snapshot);
@@ -54,11 +78,16 @@ export async function createQuote(snapshot: QuoteSnapshot) {
   let quoteNumber = 0;
   db.write((tables) => {
     quoteNumber = tables.seq.quote + 1;
-    const rows = snapshotToRows({ ...snapshot, status: snapshot.status === "approved" ? "approved" : "draft" }, { id, quoteNumber, createdAt: nowIso(), createdBy: getDemoViewer().id, itemId: () => newId() });
+    const release = requireRelease(tables, snapshot, null);
+    const rows = snapshotToRows({ ...snapshot, status: snapshot.status === "approved" ? "approved" : "draft", discountAuthorizationId: release?.id ?? null }, { id, quoteNumber, createdAt: nowIso(), createdBy: getDemoViewer().id, itemId: () => newId() });
+    Object.assign(rows.quote, customerSellers(tables, rows.quote.customer_id));
     if (rows.quote.status === "approved") {
+      const releasedCustomer = requireCredit(tables, rows.quote, rows.items);
       deductSaleStock(tables, rows.quote, rows.items);
+      if (releasedCustomer) consumeRelease(tables, releasedCustomer, quoteNumber);
       rows.quote.approved_at = nowIso();
     }
+    bindRelease(tables, release, id);
     tables.seq.quote = quoteNumber;
     tables.quotes.push(rows.quote);
     tables.quote_items.push(...rows.items);
@@ -68,7 +97,7 @@ export async function createQuote(snapshot: QuoteSnapshot) {
 
 export async function getQuoteSellerName(id: string): Promise<string | null> {
   const quote = db.read().quotes.find((item) => item.id === id);
-  const user = db.read().profiles.find((profile) => profile.id === quote?.created_by);
+  const user = db.read().profiles.find((profile) => profile.id === (quote && saleSeller(quote)));
   return user ? user.displayName || user.login : null;
 }
 
@@ -81,8 +110,13 @@ export async function updateQuote(id: string, snapshot: QuoteSnapshot) {
   await simulateLatency(null);
   db.write((tables) => {
     const index = tables.quotes.findIndex((item) => item.id === id);
-    const rows = snapshotToRows({ ...snapshot, status: "draft" }, { id, quoteNumber: current.quote_number, createdAt: current.created_at, createdBy: current.created_by ?? getDemoViewer().id, itemId: () => newId() });
-    tables.quotes[index] = { ...rows.quote, status: current.status, issued_at: current.issued_at, approved_at: current.approved_at, cancelled_at: current.cancelled_at, updated_at: nowIso(), updated_by: getDemoViewer().id };
+    const release = requireRelease(tables, snapshot, id);
+    bindRelease(tables, release, id);
+    const rows = snapshotToRows({ ...snapshot, status: "draft", discountAuthorizationId: release?.id ?? null }, { id, quoteNumber: current.quote_number, createdAt: current.created_at, createdBy: current.created_by ?? getDemoViewer().id, itemId: () => newId() });
+    // Trocar o vendedor do cliente não muda as vendas já feitas.
+    const sellers = rows.quote.customer_id === current.customer_id
+      ? { seller_id: current.seller_id ?? null, second_seller_id: current.second_seller_id ?? null } : customerSellers(tables, rows.quote.customer_id);
+    tables.quotes[index] = { ...rows.quote, ...sellers, status: current.status, issued_at: current.issued_at, approved_at: current.approved_at, cancelled_at: current.cancelled_at, updated_at: nowIso(), updated_by: getDemoViewer().id };
     tables.quote_items = tables.quote_items.filter((item) => item.quote_id !== id).concat(rows.items);
   });
   return { id, quote_number: current.quote_number };
@@ -135,7 +169,12 @@ async function setQuoteStatus(id: string, status: "issued" | "approved" | "cance
     const row = tables.quotes.find((item) => item.id === id);
     if (!row) return;
     if (row.status !== expectedStatus || row.status === "cancelled") throw new QuoteServiceError("A venda já foi alterada. Atualize a lista.");
-    if (status === "approved") deductSaleStock(tables, row, tables.quote_items.filter(i=>i.quote_id===id));
+    if (status === "approved") {
+      const items = tables.quote_items.filter((item) => item.quote_id === id);
+      const releasedCustomer = requireCredit(tables, row, items);
+      deductSaleStock(tables, row, items);
+      if (releasedCustomer) consumeRelease(tables, releasedCustomer, row.quote_number);
+    }
     if (status === "cancelled") restoreSaleStock(tables,row);
     const at = nowIso();
     row.status = status;
@@ -171,6 +210,7 @@ export async function duplicateQuote(id: string) {
   const { quote, items } = await getQuote(id);
   const loadType = quote.load_type_snapshot === "fractional" || quote.load_type_snapshot === "closed" ? quote.load_type_snapshot : null;
   return createQuote({
+    saleDiscount: readSaleDiscount(quote.sale_discount),
     status: "draft", calculationVersion: quote.calculation_version, customerId: quote.customer_id, customerName: quote.customer_name_snapshot,
     customerDocument: quote.customer_document_snapshot, priceTableId: quote.price_table_id, discountTableId: quote.discount_table_id,
     freightTableId: quote.freight_table_id, handlingRateTableId: quote.handling_rate_table_id, policyVersionId: quote.policy_version_id,
@@ -180,5 +220,9 @@ export async function duplicateQuote(id: string) {
     handlingTotal: Number(quote.handling_total), economyTotal: Number(quote.economy_total), grandTotal: Number(quote.grand_total), notes: quote.notes,
     paymentMode: quote.payment_mode === "installments" || quote.payment_mode === "single" ? quote.payment_mode : null,
     items: items.map(itemRowToSnapshot),
+  }).catch((error: unknown) => {
+    // A liberação vale para uma venda só: a cópia com desconto precisa de outra.
+    if (error instanceof DiscountReleaseError) throw new QuoteServiceError("Esta venda tem desconto ou preço abaixo da tabela, que precisa de nova liberação. Monte a venda na calculadora e peça a senha de um administrador.");
+    throw error;
   });
 }

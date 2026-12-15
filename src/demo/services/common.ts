@@ -1,3 +1,4 @@
+import { can, type Permission } from "../../domain/access/permissions";
 import { getDemoViewer, viewerName } from "../app/session";
 import { db } from "../store/db";
 import { isoDateTime, today } from "../store/ids";
@@ -12,9 +13,8 @@ export function requireAdmin(ErrorType: new (message: string) => Error, message 
   if (getDemoViewer().role !== "administrador") throw new ErrorType(message);
 }
 
-export function requireSeller(ErrorType: new (message: string) => Error) {
-  const role = getDemoViewer().role;
-  if (role !== "administrador" && role !== "comercial") throw new ErrorType("Seu perfil não tem permissão para esta operação.");
+export function requirePermission(permission: Permission, ErrorType: new (message: string) => Error) {
+  if (!can(getDemoViewer(), permission)) throw new ErrorType("Seu perfil não tem permissão para esta operação.");
 }
 
 export function logCatalogChange(what: string) {

@@ -4,6 +4,7 @@ import type { LoadStatus } from "../../../services/loadService";
 import type { Packing } from "../../../domain/loads/summarizeLoad";
 import { formatDate, formatKg, formatPlate, loadStatusLabels, packingLabels } from "../../../features/loads/loadModel";
 import { formatNumber } from "../../../utils/formatters";
+import { cityLine, deliveryPlace, streetLine } from "../../../domain/customers/addresses";
 
 /** Mesma página do romaneio original (mesmas classes .quote-doc .load-doc), para ver na tela. */
 export function RomaneioDocument({ tables, loadId }: { tables: DemoTables; loadId: string }) {
@@ -39,8 +40,8 @@ export function RomaneioDocument({ tables, loadId }: { tables: DemoTables; loadI
       {stops.map((stop, index) => {
         const quote = quoteOf(stop.items[0].quote_id);
         const customer = quote?.customer_id ? tables.customers.find((row) => row.id === quote.customer_id) : undefined;
-        const address = customer?.address && typeof customer.address === "object" && !Array.isArray(customer.address) ? customer.address as Record<string, string | null> : {};
-        const place = [address.street, [address.city, address.state].filter(Boolean).join("/"), customer?.phone].filter(Boolean).join(" · ");
+        const address = deliveryPlace(customer);
+        const place = [address.name, streetLine(address), address.district, cityLine(address), address.phone || customer?.phone].filter(Boolean).join(" · ");
         const weight = stop.items.reduce((total, item) => total + item.quantity * item.weight_kg_snapshot, 0);
         return (
           <section key={stop.order} className="load-doc-stop">

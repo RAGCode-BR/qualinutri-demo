@@ -1,3 +1,4 @@
+import { saleSeller } from "../../domain/quotes/saleSeller";
 import type { DemoTables, Row as DbRow } from "../store/types";
 import { customerScore } from "../erp/finance";
 import { describePaymentTerm } from "../../domain/payment/paymentTerm";
@@ -27,7 +28,7 @@ export type SaleLine = {
 };
 
 function quoteMatches(tables: DemoTables, quote: Quote, filters: ReportFilters) {
-  if (filters.seller && quote.created_by !== filters.seller) return false;
+  if (filters.seller && saleSeller(quote) !== filters.seller) return false;
   if (filters.customer && quote.customer_id !== filters.customer) return false;
   if (filters.city && customerCity(tables, quote.customer_id) !== filters.city) return false;
   return true;
@@ -46,7 +47,7 @@ export function saleLines(tables: DemoTables, filters: ReportFilters): SaleLine[
       lines.push({
         quote, item, day: localDay(quote.approved_at),
         customerId: quote.customer_id, customer: quote.customer_name_snapshot ?? "Sem cliente",
-        sellerId: quote.created_by, seller: sellerName(tables, quote.created_by),
+        sellerId: saleSeller(quote), seller: sellerName(tables, saleSeller(quote)),
         city: customerCity(tables, quote.customer_id), group, product: item.product_name_snapshot,
         bags: item.quantity, kg: item.quantity * Number(item.weight_kg_snapshot), revenue: Number(item.product_subtotal),
         discount: Number(item.economy_per_unit) * item.quantity,
@@ -200,10 +201,10 @@ const salesSeller: ReportDef = {
   run(tables, filters) {
     const lines = saleLines(tables, filters);
     const created = tables.quotes.filter((quote) => inPeriod(quote.created_at, filters) && quoteMatches(tables, quote, { ...filters, seller: "" }));
-    const sellers = [...new Set([...created.map((quote) => quote.created_by ?? ""), ...lines.map((line) => line.sellerId ?? "")])];
+    const sellers = [...new Set([...created.map((quote) => saleSeller(quote) ?? ""), ...lines.map((line) => line.sellerId ?? "")])];
     const rows: Row[] = sellers.map((id) => {
       const mine = lines.filter((line) => (line.sellerId ?? "") === id);
-      const made = created.filter((quote) => (quote.created_by ?? "") === id);
+      const made = created.filter((quote) => (saleSeller(quote) ?? "") === id);
       const approved = made.filter((quote) => quote.status === "approved").length;
       const revenue = sum(mine, (line) => line.revenue);
       return { vendedor: sellerName(tables, id || null), criados: made.length, aprovados: approved, conversao: made.length ? round2((approved / made.length) * 100) : 0, faturamento: round2(revenue), ticket: orderCount(mine) ? round2(revenue / orderCount(mine)) : 0, desconto: round2(sum(mine, (line) => line.discount)), _drill: id ? fd("seller", id) : null };
@@ -277,7 +278,7 @@ const quoteFunnel: ReportDef = {
     const approved = quotes.filter((quote) => quote.status === "approved");
     const reached = (status: string) => quotes.filter((quote) => status === "draft" || (status === "issued" ? quote.issued_at || quote.status === "approved" : quote.status === status)).length;
     const days = approved.filter((quote) => quote.approved_at).map((quote) => daysBetween(quote.created_at, quote.approved_at!));
-    const rows: Row[] = [...quotes].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((quote) => ({ numero: `#${quote.quote_number}`, criado: localDay(quote.created_at), cliente: quote.customer_name_snapshot ?? "Sem cliente", vendedor: sellerName(tables, quote.created_by), situacao: STATUS_LABEL[quote.status] ?? quote.status, valor: Number(quote.grand_total), _drill: toQuote(quote.id) }));
+    const rows: Row[] = [...quotes].sort((a, b) => b.created_at.localeCompare(a.created_at)).map((quote) => ({ numero: `#${quote.quote_number}`, criado: localDay(quote.created_at), cliente: quote.customer_name_snapshot ?? "Sem cliente", vendedor: sellerName(tables, saleSeller(quote)), situacao: STATUS_LABEL[quote.status] ?? quote.status, valor: Number(quote.grand_total), _drill: toQuote(quote.id) }));
     return {
       kpis: [
         { id: "created", label: "Vendas criadas", value: quotes.length, format: "number" },

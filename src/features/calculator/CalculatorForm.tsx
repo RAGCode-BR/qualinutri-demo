@@ -4,6 +4,9 @@ import { FreightForm } from "./FreightForm";
 import { Select } from "../../components/Select";
 
 import { describePaymentTerm, paymentModeLabels, type PaymentMode } from "../../domain/payment/paymentTerm";
+import { formatCurrency, formatPercentage } from "../../utils/formatters";
+import { TYPED_DISCOUNT } from "./calculator.types";
+import { summarizeReleaseReasons } from "./releaseText";
 
 type CalculatorFormProps = {
   controller: CalculatorController;
@@ -15,10 +18,7 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
   const { itemForm } = controller;
   const selectedProduct = controller.data.products[Number(itemForm.productIndex)];
   const unit = itemForm.productIndex === "" ? "SC" : selectedProduct?.unit ?? "SC";
-  const { discountLines, paymentTermLabels, products } = controller.data;
-  // A linha personalizada é a que não tem percentual fixo.
-  const selectedLine = itemForm.discountLineIndex === "" ? undefined : discountLines[Number(itemForm.discountLineIndex)];
-  const customDiscount = selectedLine !== undefined && selectedLine.percentage === null;
+  const { paymentTermLabels, products } = controller.data;
   const editing = controller.editingIndex !== null;
   const termLabel = controller.paymentTermIndex === "" ? "" : paymentTermLabels[Number(controller.paymentTermIndex)] ?? "";
 
@@ -53,27 +53,6 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
               <span aria-hidden="true">/{unit}</span>
             </div>
           </div>
-          <div className="field">
-            <label htmlFor="discountLine">Linha de desconto</label>
-            <Select
-              id="discountLine"
-              value={itemForm.discountLineIndex}
-              onChange={(value) => controller.changeItemField("discountLineIndex", value)}
-              options={[
-                { value: "", label: "Selecione a linha" },
-                ...discountLines.map((line, index) => ({ value: String(index), label: `${line.name}${line.percentage !== null ? ` (${line.percentage}%)` : ""}` })),
-              ]}
-            />
-          </div>
-          {customDiscount && (
-            <div className="field">
-              <label htmlFor="customDiscount">Desconto personalizado</label>
-              <div className="input-affix">
-                <input id="customDiscount" name="customDiscount" type="number" min="0" max="100" step="0.01" placeholder="0" value={itemForm.customDiscountPercentage} onChange={(event) => controller.changeItemField("customDiscountPercentage", event.target.value)} />
-                <span aria-hidden="true">%</span>
-              </div>
-            </div>
-          )}
           <div className="field">
             <label htmlFor="quantity">Quantidade</label>
             <div className="input-affix">
@@ -148,17 +127,95 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
         )}
         <label className="check-field" htmlFor="anticipatedPayment">
           <input id="anticipatedPayment" name="anticipatedPayment" type="checkbox" checked={controller.anticipatedPayment} onChange={(event) => controller.setAnticipatedPayment(event.target.checked)} />
-          <span>Pagamento antecipado <small>Desconto adicional de 1,5% sobre o pedido</small></span>
+          <span>Pagamento antecipado <small>Desconto adicional de 1,5% sobre o pedido. Precisa da senha de um administrador.</small></span>
         </label>
-
-        {controller.calculation.showAccumulationWarning && (
-          <div className="warning-message" role="status">Somar o 1,5% do pagamento antecipado ao desconto de linha depende de aprovação do <strong>Gestor Comercial e da Diretoria</strong>, caso a caso.</div>
-        )}
       </fieldset>
+
+      <SaleDiscountFields controller={controller} />
 
       <FreightForm
         controller={controller}
       />
     </form>
+  );
+}
+
+/** Desconto no total da venda, escolhido na hora: linha da política, % ou R$. */
+function SaleDiscountFields({ controller }: { controller: CalculatorController }) {
+  const { discountForm, release } = controller;
+  const lines = controller.data.discountLines;
+  const hasCustomLine = lines.some((line) => line.percentage === null);
+  const showTypedOption = !hasCustomLine || discountForm.lineIndex === TYPED_DISCOUNT;
+  const economy = controller.calculation.items.reduce((total, item) => total + item.tableUnitPrice * item.quantity * item.lineDiscountPercentage / 100, 0);
+
+  return (
+    <fieldset className="panel form-section sale-discount">
+      <legend className="panel-title">Desconto na venda</legend>
+      <div className="form-grid">
+        <div className="field">
+          <label htmlFor="saleDiscountLine">Desconto</label>
+          <Select
+            id="saleDiscountLine"
+            value={discountForm.lineIndex}
+            onChange={controller.changeDiscountLine}
+            aria-describedby="saleDiscountHint"
+            options={[
+              { value: "", label: "Sem desconto" },
+              ...lines.map((line, index) => ({ value: String(index), label: `${line.name}${line.percentage !== null ? ` (${formatPercentage(line.percentage)})` : " (% ou R$)"}` })),
+              ...(showTypedOption ? [{ value: TYPED_DISCOUNT, label: "Outro desconto (% ou R$)" }] : []),
+            ]}
+          />
+        </div>
+        {controller.discountTyped && (
+          <div className="field">
+            <span className="field-label" id="saleDiscountModeLabel">Desconto em</span>
+            <div className="discount-value">
+              <div className="segmented" role="group" aria-labelledby="saleDiscountModeLabel">
+                {(["percent", "amount"] as const).map((mode) => (
+                  <button key={mode} type="button" aria-pressed={discountForm.mode === mode} className={discountForm.mode === mode ? "is-selected" : undefined} onClick={() => controller.changeDiscountMode(mode)}>
+                    {mode === "percent" ? "%" : "R$"}
+                  </button>
+                ))}
+              </div>
+              <div className="input-affix">
+                {discountForm.mode === "amount" && <span aria-hidden="true">R$</span>}
+                <input
+                  id="saleDiscountValue"
+                  aria-label={discountForm.mode === "percent" ? "Desconto em porcentagem" : "Desconto em reais"}
+                  aria-invalid={controller.discountProblem ? true : undefined}
+                  aria-describedby={controller.discountProblem ? "saleDiscountError" : "saleDiscountHint"}
+                  type="number"
+                  min="0"
+                  max={discountForm.mode === "percent" ? "99" : undefined}
+                  step="0.01"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={discountForm.value}
+                  onChange={(event) => controller.changeDiscountValue(event.target.value)}
+                />
+                {discountForm.mode === "percent" && <span aria-hidden="true">%</span>}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      {controller.discountProblem
+        ? <p className="field-error" id="saleDiscountError" role="alert">{controller.discountProblem}</p>
+        : <p className="field-hint" id="saleDiscountHint">
+            {controller.discountPercent > 0
+              ? `${formatPercentage(controller.discountPercent)} sobre ${formatCurrency(controller.tableSubtotal)} de produtos: ${formatCurrency(economy)} de desconto, igual em todos os itens.`
+              : "Vale para o total dos produtos (frete e chapa não têm desconto)."}
+          </p>}
+      {release.byAdmin && <p className="form-message release-status" role="status">Você é administrador: o desconto sai liberado por você.</p>}
+      {release.needed && release.authorization && (
+        <p className="form-message release-status" role="status">Liberado por <strong>{release.authorization.adminName}</strong>.</p>
+      )}
+      {release.needed && !release.authorization && (
+        <p className="warning-message release-status" role="status">
+          {release.outdated ? "A venda mudou depois da liberação. " : ""}
+          Esta venda tem {summarizeReleaseReasons(release.reasons)}: ao salvar, será pedida a senha de um administrador.
+        </p>
+      )}
+    </fieldset>
   );
 }

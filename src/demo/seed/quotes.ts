@@ -7,6 +7,14 @@ import { addDays, isoDateTime, seededId, startOfDay } from "../store/ids";
 import { snapshotToRows } from "../quotes/rows";
 import { chance, int, pick, type Rng } from "./random";
 
+const FIRST_NUMBER = 1000;
+const QUOTE_COUNT = 140;
+
+/** Vendas já confirmadas no seed. As digitadas na tela têm número maior e nunca entram aqui. */
+export function simulatedSaleIds(quotes: Row<"quotes">[]): string[] {
+  return quotes.filter((quote) => quote.status === "approved" && quote.quote_number <= FIRST_NUMBER + QUOTE_COUNT).map((quote) => quote.id);
+}
+
 type BuildArgs = { rng: Rng; today: Date; catalog: DemoCatalog; customers: Row<"customers">[]; users: DemoUser[] };
 
 function timeOn(rng: Rng, day: Date, today: Date): Date {
@@ -30,7 +38,7 @@ function plans(rng: Rng): Plan[] {
     { daysAgo: 0, status: "issued" },
     { daysAgo: 0, status: "draft" },
   ];
-  while (list.length < 140) {
+  while (list.length < QUOTE_COUNT) {
     // Mais orçamentos recentes do que antigos.
     const daysAgo = Math.floor(Math.pow(rng(), 1.35) * 120);
     const roll = rng();
@@ -50,7 +58,7 @@ export function buildQuotes({ rng, today, catalog, customers, users }: BuildArgs
   const activeCustomers = customers.filter((customer) => customer.active);
   // Alguns clientes compram com frequência.
   const frequent = activeCustomers.slice(0, 12);
-  let number = 1000;
+  let number = FIRST_NUMBER;
 
   for (const plan of plans(rng)) {
     const customer = chance(rng, 0.92) ? (chance(rng, 0.55) ? pick(rng, frequent) : pick(rng, activeCustomers)) : null;

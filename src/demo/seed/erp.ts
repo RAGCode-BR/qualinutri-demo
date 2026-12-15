@@ -134,7 +134,6 @@ export function buildErp({ rng, today, tables }: { rng: Rng; today: Date; tables
 
   const approvals = [
     { kind: "cadastro" as const, title: "Novo cliente: Agropecuária Três Marias Ltda", detail: "Cadastro enviado por Carla Mendes com ficha, contrato social e IE anexados.", requestedBy: "Carla Mendes" },
-    { kind: "desconto" as const, title: "Desconto de R$ 1,00 para arredondar o pedido #1131", detail: "Arredondamento de R$ 25.837,00 para R$ 25.836,00. Abaixo do limite: aprovação automática sugerida.", requestedBy: "Rafael Prado" },
     { kind: "credito" as const, title: "Liberar crédito acima do limite: Fazenda Santa Luzia", detail: "Pedido de R$ 84 mil; limite atual R$ 60 mil; score 78.", requestedBy: "Rafael Prado" },
     { kind: "conserto" as const, title: "Conserto do Graneleiro 02 · 15 t", detail: "Vazamento de óleo no cárter. Menor orçamento: Auto Diesel Juruena.", requestedBy: "Waldir Nunes" },
     { kind: "cadastro" as const, title: "Atualizar IE: Comercial Rural Rio Bonito", detail: "IE reativada no SINTEGRA; comprovante anexado.", requestedBy: "Ana (administrativo)" },

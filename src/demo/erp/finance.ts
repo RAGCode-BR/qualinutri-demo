@@ -1,6 +1,6 @@
 import type { DemoTables } from "../store/types";
 import { isoDate, stableHash } from "../store/ids";
-import { receivables, type Installment } from "../kpis/finance";
+import { isLate, isSettled, receivables, type Installment } from "../kpis/finance";
 import type { AnticipatedTitle, Bank } from "./types";
 
 const IOF_DAILY = 0.000041; // 0,0041% ao dia
@@ -60,11 +60,11 @@ export function billingWindow(tables: DemoTables, today: Date, months = 3) {
 export function customerScore(tables: DemoTables, customerId: string, today: Date) {
   const todayKey = isoDate(today);
   const mine = receivables(tables, today).filter((item) => tables.quotes.find((quote) => quote.id === item.quoteId)?.customer_id === customerId);
-  const late = mine.filter((item) => !item.paidAt && item.dueDate < todayKey);
+  const late = mine.filter((item) => isLate(item, todayKey));
   const maxLate = late.reduce((max, item) => Math.max(max, Math.round((new Date(`${todayKey}T12:00:00`).getTime() - new Date(`${item.dueDate}T12:00:00`).getTime()) / 86_400_000)), 0);
-  const paid = mine.filter((item) => item.paidAt).length;
+  const paid = mine.filter((item) => isSettled(item, todayKey)).length;
   const base = 70 + Math.min(25, paid * 2) + (stableHash(customerId) % 6);
   const score = Math.max(5, Math.min(100, base - maxLate * 3 - late.length * 6));
   const level: "verde" | "amarelo" | "vermelho" = maxLate >= 5 ? "vermelho" : late.length || score < 70 ? "amarelo" : "verde";
-  return { score, level, lateTitles: late.length, maxLate, openAmount: mine.filter((item) => !item.paidAt).reduce((sum, item) => sum + item.amount, 0), lateAmount: late.reduce((sum, item) => sum + item.amount, 0) };
+  return { score, level, lateTitles: late.length, maxLate, openAmount: mine.filter((item) => !isSettled(item, todayKey)).reduce((sum, item) => sum + item.amount, 0), lateAmount: late.reduce((sum, item) => sum + item.amount, 0) };
 }

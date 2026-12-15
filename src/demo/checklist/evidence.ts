@@ -24,15 +24,24 @@ async function shrinkImage(file: File): Promise<Blob> {
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const context = canvas.getContext("2d");
+    if (context) {
+      // JPEG não tem transparência: sem o fundo branco, uma assinatura em PNG sairia toda preta.
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    }
     return await new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob ?? file), "image/jpeg", 0.82));
   } catch {
     return file;
   }
 }
 
-/** Guarda o arquivo no navegador (fotos reduzidas) e devolve a referência. */
-export async function storeEvidence(file: File): Promise<EvidenceRef> {
+/**
+ * Guarda o arquivo no navegador (fotos reduzidas) e devolve a referência.
+ * Com `required`, avisa quando o navegador não consegue guardar, em vez de manter só até fechar a página.
+ */
+export async function storeEvidence(file: File, { required = false } = {}): Promise<EvidenceRef> {
   const blob = await shrinkImage(file);
   const ref: EvidenceRef = { id: newId(), name: file.name, type: blob.type || file.type, size: blob.size };
   try {
@@ -42,8 +51,11 @@ export async function storeEvidence(file: File): Promise<EvidenceRef> {
       tx.objectStore(STORE).put(blob, ref.id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      // Sem espaço, o navegador desfaz a gravação por aqui.
+      tx.onabort = () => reject(tx.error);
     });
-  } catch {
+  } catch (error) {
+    if (required && typeof indexedDB !== "undefined") throw error;
     memory.set(ref.id, blob);
   }
   return ref;
@@ -63,6 +75,19 @@ export async function loadEvidence(id: string): Promise<Blob | null> {
   } catch {
     return null;
   }
+}
+
+/** Apaga o arquivo do navegador. Se falhar, sobra só espaço ocupado: ele já saiu da lista de quem o usava. */
+export async function deleteEvidence(id: string): Promise<void> {
+  memory.delete(id);
+  try {
+    const database = await open();
+    await new Promise<void>((resolve) => {
+      const tx = database.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).delete(id);
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    });
+  } catch { /* sem armazenamento */ }
 }
 
 /** Imagem de exemplo desenhada para as evidências fictícias do seed. */

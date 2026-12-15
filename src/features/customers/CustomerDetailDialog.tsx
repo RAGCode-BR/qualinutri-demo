@@ -4,12 +4,25 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import type { Customer } from "../../services/customerService";
 import { listQuotes, type SavedQuoteSummary } from "../../services/quoteService";
-import { deactivateProperty, listCustomerVisits, listProperties, saveProperty, type CustomerProperty, type Visit } from "../../services/visitService";
+import { deactivateProperty, listCustomerVisits, listProperties, listSellers, saveProperty, type CustomerProperty, type Seller, type Visit } from "../../services/visitService";
 import { formatCurrency } from "../../utils/formatters";
 import { quoteStatusLabels } from "../quotes/quoteStatus";
 import { notDoneReasonLabels, visitStatusLabels, visitTypeLabels, type NotDoneReason, type VisitStatus, type VisitType } from "../visits/visitModel";
 import { Select } from "../../components/Select";
+import { CustomerCreditDetails } from "./CustomerCredit";
+import { CustomerFilesDetails } from "./CustomerFiles";
+import { CustomerNotes, CustomerReminder } from "./CustomerNotes";
 import { sourceField } from "./customerSourceFields";
+import { can } from "../../domain/access/permissions";
+import { cityLine, mapUrl, streetLine, toAddresses, type CustomerAddress } from "../../domain/customers/addresses";
+import { CUSTOMER_KINDS, IE_INDICATORS, optionLabel, PERSON_TYPES, readContacts } from "../../domain/customers/identification";
+import { activeReminder } from "../../domain/customers/observations";
+import { customerPendencies } from "../../domain/customers/pendencies";
+import { HOUSING_TYPES, MARITAL_STATUSES, SEXES, toPersonal } from "../../domain/customers/personal";
+import { REFERENCE_KINDS, toReferences } from "../../domain/customers/references";
+import { COLLECTORS, paymentText, toSalesLinks } from "../../domain/customers/salesLinks";
+import { GOVERNMENT_ENTITIES, ICMS_RELIEF_REASONS, ISS_LIABILITY, ISS_WITHHOLDING, ISS_WITHHOLDING_AGENT, toTax, YES_NO } from "../../domain/customers/tax";
+import { formatCnae } from "../../domain/tax/cnae";
 import { BRAZILIAN_STATES } from "../../domain/address/brazilianAddress";
 
 const STATES = BRAZILIAN_STATES;
@@ -24,6 +37,7 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
   const [properties, setProperties] = useState<CustomerProperty[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [quotes, setQuotes] = useState<SavedQuoteSummary[]>([]);
+  const [sellers, setSellers] = useState<Seller[] | null>(null);
   const [draft, setDraft] = useState<PropertyDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -43,6 +57,7 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
   }
 
   useEffect(() => { loadAll(); }, [customer.id]);
+  useEffect(() => { if (customer.seller_id) listSellers().then(setSellers).catch(() => undefined); }, [customer.seller_id]);
 
   /** Texto de carregamento ou de erro da seção; null quando os dados estão prontos. */
   function sectionState(key: keyof typeof load) {
@@ -80,31 +95,112 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
   const visitDate = (visit: Visit) => visit.visited_date ?? visit.scheduled_date;
   const lastVisit = visits.find((visit) => visit.status === "completed");
   const source = customer.legacy_details;
-  const address = customer.address;
+  const pendencies = customerPendencies({ ...customer, document_raw: sourceField(source, "document_raw"), street: sourceField(customer.address, "street"), city: sourceField(customer.address, "city") });
   const contactFacts = [
-    ["Código original", customer.legacy_code],
+    ["Código", customer.code ?? customer.legacy_code],
+    ["Tipo", optionLabel(CUSTOMER_KINDS, customer.kind)],
+    ["Tipo de pessoa", optionLabel(PERSON_TYPES, customer.person_type)],
     ["Nome fantasia", customer.trade_name],
     ["CPF/CNPJ", customer.document ?? sourceField(source, "document_raw")],
-    ["Inscrição estadual/RG", sourceField(source, "registration")],
+    ["Indicador da inscrição estadual", optionLabel(IE_INDICATORS, customer.ie_indicator)],
+    ["Inscrição estadual", customer.state_registration],
+    ["RG", customer.rg && [customer.rg, customer.rg_issuer, customer.rg_state].filter(Boolean).join(" · ")],
+    ["Emissão do RG", formatDate(customer.rg_issued_on ?? null)],
+    ["Inscrição estadual/RG no cadastro antigo", sourceField(source, "registration")],
     ["Órgão expedidor", sourceField(source, "agency")],
     ["Telefone 1", customer.phone],
-    ["Telefone 2", sourceField(source, "phone_secondary")],
+    ["Telefone 2", customer.phone_secondary ?? sourceField(source, "phone_secondary")],
+    ["WhatsApp", customer.whatsapp],
+    ...readContacts(customer.contacts).map((contact) => [contact.role ? `Contato · ${contact.role}` : "Contato", [contact.name, contact.phone].filter(Boolean).join(" · ")] as const),
     ["Fax", sourceField(source, "fax")],
     ["Contato", sourceField(source, "contact_name")],
     ["E-mail principal", customer.email],
     ["E-mails no arquivo", sourceField(source, "email_raw")],
-    ["Data de nascimento", sourceField(source, "birth_date")],
+    ["Home page", customer.website],
+    ["Ramo de atividade/profissão", customer.activity],
+    ["Região de entrega", customer.delivery_region],
+    ["Renasem / Indea", customer.renasem],
+    ["Data de cadastro", formatDate(customer.registered_on ?? null)],
+    ["ID de integração", customer.integration_id],
   ] as const;
-  const addressFacts = [
-    ["Endereço", sourceField(address, "street")],
-    ["Complemento", sourceField(address, "complement")],
-    ["Bairro", sourceField(address, "district")],
-    ["Cidade", sourceField(address, "city")],
-    ["UF", sourceField(address, "state")],
-    ["CEP", sourceField(address, "postal_code")],
+  const addresses = toAddresses(customer);
+  const addressFacts = (item: CustomerAddress, extra: readonly (readonly [string, string])[] = []) => [
+    ...extra,
+    ["Endereço", streetLine(item)],
+    ["Caixa postal / setor", item.po_box],
+    ["Bairro", item.district],
+    ["Cidade", cityLine(item)],
+    ["CEP", item.postal_code],
+    ["Telefone", item.phone],
   ] as const;
+  const personal = toPersonal(customer.personal_details);
+  const reais = (value: string) => value && `R$ ${value}`;
+  const personalFacts = customer.person_type === "juridica" ? [] : [
+    ["Data de nascimento", formatDate(personal.birth_date || null) || sourceField(source, "birth_date")],
+    ["Naturalidade", [personal.birthplace, personal.birth_state].filter(Boolean).join("/")],
+    ["Sexo", optionLabel(SEXES, personal.sex)],
+    ["Estado civil", optionLabel(MARITAL_STATUSES, personal.marital_status)],
+    ["Nome do pai", personal.father_name],
+    ["Nome da mãe", personal.mother_name],
+    ["Cargo/profissão", personal.occupation],
+    ["Renda mensal", reais(personal.income)],
+    ["Local de trabalho", personal.employer],
+    ["Endereço do trabalho", personal.employer_address],
+    ["Telefone do trabalho", personal.employer_phone],
+    ["Data de admissão", formatDate(personal.hired_on || null)],
+    ["Moradia", optionLabel(HOUSING_TYPES, personal.housing)],
+    ["Aluguel", reais(personal.rent)],
+    ["Tempo de residência", personal.residence_time],
+    ["Patrimônio", reais(personal.assets)],
+  ] as const;
+  const spouseFacts = customer.person_type === "juridica" ? [] : [
+    ["Nome", personal.spouse_name],
+    ["Data de nascimento", formatDate(personal.spouse_birth_date || null)],
+    ["CPF", personal.spouse_cpf],
+    ["RG", personal.spouse_rg],
+    ["Naturalidade", personal.spouse_birthplace],
+    ["Profissão", personal.spouse_occupation],
+    ["Renda mensal", reais(personal.spouse_income)],
+    ["Local de trabalho", personal.spouse_employer],
+    ["Telefone do trabalho", personal.spouse_employer_phone],
+    ["Nome do pai", personal.spouse_father_name],
+    ["Nome da mãe", personal.spouse_mother_name],
+  ] as const;
+  const references = toReferences(customer.customer_references);
+  const tax = toTax(customer.tax_details);
+  const taxFacts = [
+    ["CNAE principal", [formatCnae(tax.cnae), tax.cnae_description].filter(Boolean).join(" · ")],
+    ["Margem MVA", tax.mva_margin && `${tax.mva_margin}%`],
+    ["Carga média", tax.average_tax_load && `${tax.average_tax_load}%`],
+    ["E-mail fiscal (NF-e)", tax.fiscal_email],
+    ["Inscrição Suframa", tax.suframa],
+    ["Inscrição municipal", tax.municipal_registration],
+    ["Motivo da desoneração do ICMS", optionLabel(ICMS_RELIEF_REASONS, tax.icms_relief_reason)],
+    ["Optante pelo Simples", optionLabel(YES_NO, tax.simples)],
+    ["Autorizado a baixar XML", optionLabel(YES_NO, tax.xml_download)],
+    ["Retenção de ISS", optionLabel(ISS_WITHHOLDING, tax.iss_withholding)],
+    ["Responsável pela retenção", optionLabel(ISS_WITHHOLDING_AGENT, tax.iss_withholding_agent)],
+    ["Exigibilidade do ISS", optionLabel(ISS_LIABILITY, tax.iss_liability)],
+    ["CFPS", tax.cfps],
+    ["RNTRC (ANTT)", tax.rntrc],
+    ["Tipo de ente fiscal", optionLabel(GOVERNMENT_ENTITIES, tax.government_entity)],
+  ] as const;
+  const links = toSalesLinks(customer);
+  const sellerName = (id: string) => id && (sellers ? sellers.find((seller) => seller.id === id)?.name ?? "Vendedor inativo" : "Carregando…");
+  const linkFacts = [
+    ["Vendedor fixo", sellerName(links.seller_id)],
+    ["Vendedor 2", sellerName(links.second_seller_id)],
+    ["Condição de pagamento", paymentText(links)],
+    ["Portador", optionLabel(COLLECTORS, links.collector)],
+    ["Centro de custos", links.cost_center],
+    ["Transportadora", links.carrier],
+    ["Veterinário", links.veterinarian],
+    ["Tabela de preço", links.price_table],
+  ] as const;
+  const reminder = activeReminder(customer, new Date().toLocaleDateString("sv-SE"));
+  const mapLink = (item: CustomerAddress) => { const url = mapUrl(item); return url && <p className="field-hint"><a href={url} target="_blank" rel="noreferrer">Ver no mapa</a></p>; };
 
-  function factList(facts: readonly (readonly [string, string | null])[]) {
+  function factList(facts: readonly (readonly [string, string | null | undefined])[]) {
     return <dl className="customer-facts">{facts.filter(([, value]) => Boolean(value)).map(([label, value]) => (
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
     ))}</dl>;
@@ -113,16 +209,59 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
   return (
     <Dialog title={customer.legal_name} description={[customer.document, customer.phone, customer.email].filter(Boolean).join(" · ") || undefined} onClose={() => { if (!saving) onClose(); }}>
       {error && <p className="auth-error" role="alert">{error}</p>}
+      {reminder && <CustomerReminder text={reminder} />}
 
       <section className="detail-section" aria-labelledby="detailContact">
         <h3 id="detailContact">Cadastro e contato</h3>
+        {pendencies.length > 0 && <p className="field-hint invalid-document">Cadastro incompleto: falta {pendencies.join(", ")}. Complete pelo botão Editar, na lista de clientes.</p>}
         {factList(contactFacts)}
         {!customer.document && sourceField(source, "document_raw") && <p className="field-hint">Documento transcrito do arquivo de origem; número inválido ou incompleto. Corrija pelo botão Editar.</p>}
       </section>
-      {addressFacts.some(([, value]) => Boolean(value)) && <section className="detail-section" aria-labelledby="detailAddress">
-        <h3 id="detailAddress">Endereço</h3>
-        {factList(addressFacts)}
+      {addressFacts(addresses.main).some(([, value]) => Boolean(value)) && <section className="detail-section" aria-labelledby="detailAddress">
+        <h3 id="detailAddress">Endereço principal{addresses.billingSameAsMain && " e de cobrança"}</h3>
+        {factList(addressFacts(addresses.main))}
+        {mapLink(addresses.main)}
       </section>}
+      {!addresses.billingSameAsMain && <section className="detail-section" aria-labelledby="detailBilling">
+        <h3 id="detailBilling">Endereço de cobrança</h3>
+        {factList(addressFacts(addresses.billing))}
+      </section>}
+      {addresses.deliveries.map((item, index) => <section key={item.id} className="detail-section" aria-labelledby={`detailDelivery-${index}`}>
+        <h3 id={`detailDelivery-${index}`}>Entrega · {item.name || `endereço ${index + 1}`}{addresses.deliveries.length > 1 && item.is_default && " (padrão)"}</h3>
+        {factList(addressFacts(item, [["Inscrição estadual", item.state_registration]]))}
+        {mapLink(item)}
+      </section>)}
+
+      {personalFacts.some(([, value]) => Boolean(value)) && <section className="detail-section" aria-labelledby="detailPersonal">
+        <h3 id="detailPersonal">Pessoa física</h3>
+        {factList(personalFacts)}
+      </section>}
+      {spouseFacts.some(([, value]) => Boolean(value)) && <section className="detail-section" aria-labelledby="detailSpouse">
+        <h3 id="detailSpouse">Cônjuge</h3>
+        {factList(spouseFacts)}
+      </section>}
+
+      {taxFacts.some(([, value]) => Boolean(value)) && <section className="detail-section" aria-labelledby="detailTax">
+        <h3 id="detailTax">Tributação</h3>
+        {factList(taxFacts)}
+      </section>}
+      {linkFacts.some(([, value]) => Boolean(value)) && <section className="detail-section" aria-labelledby="detailLinks">
+        <h3 id="detailLinks">Tabelas</h3>
+        {factList(linkFacts)}
+      </section>}
+      {REFERENCE_KINDS.map((kind) => references[kind.id].map((reference, index) => <section key={reference.id} className="detail-section" aria-labelledby={`detailReference-${kind.id}-${index}`}>
+        <h3 id={`detailReference-${kind.id}-${index}`}>{kind.title} · {reference.name}</h3>
+        {factList(kind.fields.slice(1).map((field) => [field.label, reference[field.name]] as const))}
+      </section>))}
+
+      {can(profile, "customers.creditLimit") && <CustomerCreditDetails customerId={customer.id} />}
+
+      {can(profile, "customers.documents") && <CustomerFilesDetails customerId={customer.id} />}
+
+      <section className="detail-section" aria-labelledby="detailNotes">
+        <h3 id="detailNotes">Observações</h3>
+        <CustomerNotes customer={customer} />
+      </section>
 
       <section className="detail-section" aria-labelledby="detailProperties">
         <div className="detail-section-head">

@@ -1,7 +1,9 @@
 import logoUrl from "../../../assets/qualinutri-logo-green.svg";
 import type { DemoTables } from "../../../demo/store/types";
+import { customerIe } from "../../../demo/erp/ie";
 import type { Invoice, Mdfe } from "../../../demo/erp/types";
 import { formatCurrency, formatNumber } from "../../../utils/formatters";
+import { cityLine, deliveryPlace, readAddress, readDeliveries, streetLine } from "../../../domain/customers/addresses";
 
 function accessKey(seed: number) {
   const body = `5126111234567800019055001${String(seed).padStart(9, "0")}1${String(seed * 7919).padStart(8, "0").slice(-8)}`;
@@ -23,8 +25,10 @@ export function DanfeDocument({ tables, invoice }: { tables: DemoTables; invoice
   const items = tables.quote_items.filter((item) => item.quote_id === invoice.quoteId).sort((a, b) => a.display_order - b.display_order);
   const quote = tables.quotes.find((item) => item.id === invoice.quoteId);
   const customer = tables.customers.find((item) => item.id === invoice.customerId);
-  const ie = tables.erp.ie.find((item) => item.customerId === invoice.customerId);
-  const address = customer?.address && typeof customer.address === "object" && !Array.isArray(customer.address) ? customer.address as Record<string, string | null> : {};
+  const ie = customerIe(tables, invoice.customerId);
+  const address = readAddress(customer?.address);
+  const delivery = deliveryPlace(customer);
+  const deliveryLine = [delivery.name, streetLine(delivery), delivery.district, cityLine(delivery)].filter(Boolean).join(" · ");
   const key = accessKey(invoice.number);
   return (
     <article className="fiscal-doc">
@@ -39,7 +43,8 @@ export function DanfeDocument({ tables, invoice }: { tables: DemoTables; invoice
         <div><span>Nome / razão social</span><strong>{invoice.customer}</strong></div>
         <div><span>CPF/CNPJ</span><strong>{customer?.document ?? "—"}</strong></div>
         <div><span>Inscrição estadual</span><strong>{ie ? `${ie.ie} (${ie.status})` : "Isento"}</strong></div>
-        <div><span>Endereço</span><strong>{[address.street, address.city, address.state].filter(Boolean).join(" · ") || "—"}</strong></div>
+        <div><span>Endereço</span><strong>{[streetLine(address), address.district, cityLine(address), address.postal_code && `CEP ${address.postal_code}`].filter(Boolean).join(" · ") || "—"}</strong></div>
+        {readDeliveries(customer?.delivery_addresses).length > 0 && <div><span>Local de entrega</span><strong>{deliveryLine}</strong></div>}
         <div><span>Data de emissão</span><strong>{new Date(invoice.date).toLocaleDateString("pt-BR")}</strong></div>
       </section>
       <section className="fiscal-box fiscal-grid is-five">

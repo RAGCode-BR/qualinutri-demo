@@ -125,6 +125,8 @@ export type ErpTables = {
   /** Baixas manuais de títulos a receber (dados antigos não têm). */
   receipts?: Receipt[];
   supplierCredits?: SupplierCredit[];
+  /** Vendas fictícias geradas pela demonstração: só elas simulam o pagamento no vencimento. */
+  simulatedSales?: string[];
   /** Contas a receber avulsas (dados antigos não têm). */
   extraReceivables?: ExtraReceivable[];
   /** Conversas (criadas na primeira leitura de dados antigos, ver demo/chat/seed). */
@@ -134,6 +136,14 @@ export type ErpTables = {
   monthlyGoal: number;
   seq: { invoice: number; mdfe: number; order: number };
 };
+
+/** Contas da empresa sem movimento, para o sistema sem dados fictícios poder registrar baixas. */
+export function emptyBanks(): Bank[] {
+  return [
+    { id: "sicoob", name: "Sicoob", balance: 0, monthlyRate: 0, feePerTitle: 0 },
+    { id: "itau", name: "Itaú", balance: 0, monthlyRate: 0, feePerTitle: 0 },
+  ];
+}
 
 export function emptyErp(): ErpTables {
   return { banks: [], anticipations: [], statement: [], ie: [], invoices: [], mdfe: [], fleetRequests: [], trips: [], materials: [], formulas: [], orders: [], finished: [], approvals: [], chat: [], monthlyGoal: 0, seq: { invoice: 0, mdfe: 0, order: 0 } };

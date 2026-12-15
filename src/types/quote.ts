@@ -1,3 +1,5 @@
+import type { SaleDiscount } from "../domain/quotes/saleDiscount";
+
 export type QuoteStatus = "draft" | "issued" | "approved" | "cancelled" | "expired";
 
 export type QuoteSnapshotItem = {
@@ -51,5 +53,9 @@ export type QuoteSnapshot = {
   notes: string | null;
   /** Forma do prazo com duas opções ("30/60 ou 45 dd"): parcelado ou direto. */
   paymentMode: "installments" | "single" | null;
+  /** Desconto escolhido na venda (% ou R$); ausente nas vendas antigas. */
+  saleDiscount?: SaleDiscount | null;
+  /** Liberação do administrador para desconto ou preço abaixo da tabela. */
+  discountAuthorizationId?: string | null;
   items: QuoteSnapshotItem[];
 };

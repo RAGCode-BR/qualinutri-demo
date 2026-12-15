@@ -1,3 +1,4 @@
+import { saleSeller } from "../../domain/quotes/saleSeller";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Circle, ExternalLink, FileText, Package, X } from "lucide-react";
 import type { DemoTables } from "../../demo/store/types";
@@ -17,7 +18,7 @@ export function Sheet({ variant, label, onClose, children }: { variant: Variant;
     return () => dialog?.close();
   }, []);
   return (
-    <dialog ref={ref} className={`sheet sheet-${variant}`} aria-label={label} onCancel={(event) => { event.preventDefault(); onClose(); }} onMouseDown={(event) => { if (event.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className={`sheet sheet-${variant}`} aria-label={label} onCancel={(event) => { if (event.target !== ref.current) return; event.preventDefault(); onClose(); }} onMouseDown={(event) => { if (event.target === ref.current) onClose(); }}>
       <div className="sheet-inner">
         {variant === "bottom" && <span className="sheet-grabber" aria-hidden="true" />}
         <button type="button" className="drawer-close sheet-close" onClick={onClose} aria-label="Fechar"><X size={20} aria-hidden="true" /></button>
@@ -35,7 +36,7 @@ export function QuoteSheet({ tables, quoteId, onOpen, onClose, actions }: { tabl
   const quote = tables.quotes.find((item) => item.id === quoteId);
   if (!quote) return null;
   const items = tables.quote_items.filter((item) => item.quote_id === quoteId).sort((a, b) => a.display_order - b.display_order);
-  const seller = tables.profiles.find((profile) => profile.id === quote.created_by);
+  const seller = tables.profiles.find((profile) => profile.id === saleSeller(quote));
   const term = items[0]?.payment_term_snapshot ?? "—";
   const steps = [
     { label: "Criado", at: quote.created_at },

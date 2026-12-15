@@ -6,7 +6,7 @@ import { useDemoTables } from "../../demo/app/useDemoTables";
 import { anticipatedKeys, averagedDiscount, billingWindow, discountTitle, discountable, titleKey } from "../../demo/erp/finance";
 import { anticipate, createPayable, createReceivable, payPayable, receiveTitle, reconcile, reconcileAllSuggested } from "../../demo/erp/service";
 import type { Anticipation, BankId } from "../../demo/erp/types";
-import { openPayables, receivables, titleRef } from "../../demo/kpis/finance";
+import { isLate, openPayables, receivables, titleRef } from "../../demo/kpis/finance";
 import { addDays, isoDate, today } from "../../demo/store/ids";
 import { PAYABLE_CATEGORIES, type Payable, type PayableCategory } from "../../demo/store/types";
 import { DetailDrawer } from "../../components/demo/DetailDrawer";
@@ -27,8 +27,7 @@ export function FinancePage() {
   const pendingLines = tables.erp.statement.filter((line) => !line.matched).length;
   const todayKey = isoDate(today());
   const latePayables = openPayables(tables).filter((item) => item.dueDate < todayKey).length;
-  const done = anticipatedKeys(tables);
-  const lateReceivables = receivables(tables, today()).filter((item) => !item.paidAt && item.dueDate < todayKey && !done.has(titleKey(item))).length;
+  const lateReceivables = receivables(tables, today()).filter((item) => isLate(item, todayKey)).length;
   return (
     <div className="erp-page">
       <Tabs value={section} onChange={setSection} options={[
@@ -41,7 +40,9 @@ export function FinancePage() {
       ]} />
       <div className="page-enter" key={section}>
         {section === "overview" && <Overview onGo={setSection} />}
-        {section === "anticipation" && <AnticipationView />}
+        {section === "anticipation" && (tables.erp.banks.some((bank) => bank.monthlyRate > 0)
+          ? <AnticipationView />
+          : <p className="erp-notice">Para simular a antecipação, falta cadastrar a taxa de desconto do banco.</p>)}
         {section === "cash" && <CashWorkspace />}
         {section === "reconciliation" && <Reconciliation />}
         {section === "payables" && <Payables />}
@@ -58,7 +59,7 @@ function Overview({ onGo }: { onGo: (section: Section) => void }) {
   const [drawer, setDrawer] = useState<DrawerSelection | null>(null);
   const all = receivables(tables, now);
   const toReceive = all.filter((item) => !item.paidAt && item.dueDate >= todayKey);
-  const late = all.filter((item) => !item.paidAt && item.dueDate < todayKey);
+  const late = all.filter((item) => isLate(item, todayKey));
   const payables = openPayables(tables);
   const months = billingWindow(tables, now);
   const maxMonth = Math.max(1, ...months.map((month) => month.billed));
@@ -414,7 +415,8 @@ function PayableForm({ onClose, onCreated }: { onClose: () => void; onCreated: (
   const [supplierLoadError, setSupplierLoadError] = useState("");
   useEffect(() => { void listParties().then(rows => setImportedSuppliers(rows.filter(isSupplier).map(row => row.name)))
     .catch(() => setSupplierLoadError("Não foi possível carregar os fornecedores importados.")); }, []);
-  const suppliers = [...new Set([...tables.payables.map((item) => item.supplier), ...importedSuppliers])].sort();
+  const suppliers = [...new Set([...tables.payables.map((item) => item.supplier), ...importedSuppliers,
+    ...tables.customers.filter((item) => item.active && item.kind === "cliente_fornecedor").map((item) => item.legal_name)])].sort();
   const [supplier, setSupplier] = useState("");
   const [category, setCategory] = useState<PayableCategory>("Matéria-prima");
   const [description, setDescription] = useState("");

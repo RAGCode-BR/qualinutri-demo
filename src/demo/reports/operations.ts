@@ -1,5 +1,5 @@
 import { isoDate } from "../store/ids";
-import { receivables } from "../kpis/finance";
+import { isLate, isSettled, receivables } from "../kpis/finance";
 import { CHECKLIST_TABS } from "../checklist/tabs";
 import { costByTarget, tabSummary } from "../checklist/compliance";
 import {
@@ -23,10 +23,10 @@ const receivable: ReportDef = {
       if (filters.city && customerCity(tables, quote?.customer_id ?? null) !== filters.city) return false;
       return true;
     });
-    const state = (item: (typeof all)[number]) => item.paidAt ? "pago" : item.dueDate < todayKey ? "vencido" : "a_vencer";
-    const list = all.filter((item) => inPeriod(item.dueDate, filters) || (!item.paidAt && item.dueDate < todayKey)).filter((item) => !filters.status || state(item) === filters.status);
-    const open = list.filter((item) => !item.paidAt);
-    const late = open.filter((item) => item.dueDate < todayKey);
+    const state = (item: (typeof all)[number]) => isSettled(item, todayKey) ? "pago" : isLate(item, todayKey) ? "vencido" : "a_vencer";
+    const list = all.filter((item) => inPeriod(item.dueDate, filters) || isLate(item, todayKey)).filter((item) => !filters.status || state(item) === filters.status);
+    const open = list.filter((item) => !isSettled(item, todayKey));
+    const late = open.filter((item) => isLate(item, todayKey));
     const age = (item: (typeof all)[number]) => daysBetween(item.dueDate, todayKey);
     const buckets: [string, (days: number) => boolean][] = [["A vencer", (d) => d <= 0], ["1 a 30 dias", (d) => d >= 1 && d <= 30], ["31 a 60 dias", (d) => d > 30 && d <= 60], ["61 a 90 dias", (d) => d > 60 && d <= 90], ["Mais de 90 dias", (d) => d > 90]];
     const label = { pago: "Pago", vencido: "Vencido", a_vencer: "A vencer" } as const;

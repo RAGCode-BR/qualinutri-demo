@@ -1,7 +1,7 @@
 import type { TabId } from "../../layouts/AppSidebar";
 import type { DemoTables } from "../store/types";
 import { isoDate } from "../store/ids";
-import { openPayables, receivables } from "./finance";
+import { isLate, openPayables, receivables } from "./finance";
 import { checklistAlerts } from "../checklist/compliance";
 
 export type DemoAlert = { id: string; level: "high" | "medium"; title: string; detail: string; tab: TabId };
@@ -12,7 +12,7 @@ export function demoAlerts(tables: DemoTables, today: Date): DemoAlert[] {
   const fmt = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const date = (key: string) => key.split("-").reverse().join("/");
   const alerts: DemoAlert[] = [];
-  for (const item of receivables(tables, today).filter((row) => !row.paidAt && row.dueDate < todayKey)) {
+  for (const item of receivables(tables, today).filter((row) => isLate(row, todayKey))) {
     alerts.push({ id: `r-${item.quoteId}-${item.number}`, level: "high", title: `Parcela vencida · ${item.customer}`, detail: `${item.description ? item.description : `Venda #${item.quoteNumber} (${item.number}/${item.of})`} · ${fmt(item.amount)} · venceu em ${date(item.dueDate)}`, tab: "quotes" });
   }
   for (const item of openPayables(tables).filter((row) => row.dueDate < todayKey)) {

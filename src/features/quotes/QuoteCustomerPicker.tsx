@@ -1,18 +1,31 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../app/AuthProvider";
 import { getCustomer, listCustomers, type CustomerSummary } from "../../services/customerService";
 import type { CalculatorController } from "../calculator/useCalculator";
 import { db } from "../../demo/store/db";
 import { Select } from "../../components/Select";
+import { activeReminder } from "../../domain/customers/observations";
+import { toSalesLinks } from "../../domain/customers/salesLinks";
+import { listSellers } from "../../services/visitService";
+import { CustomerReminder } from "../customers/CustomerNotes";
+import { SaleCreditNotice } from "./SaleCreditNotice";
 
 /** Escolha do cliente da venda, no topo da Calculadora. */
 export function QuoteCustomerPicker({ controller }: { controller: CalculatorController }) {
   const { profile } = useAuth();
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [error, setError] = useState("");
+  const [reminder, setReminder] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const canSave = profile?.role === "administrador" || profile?.role === "comercial";
   const { customer, setCustomer } = controller;
+  const [sellerNames, setSellerNames] = useState<string[]>([]);
+  // O cadastro chega depois da escolha: usa a venda como ela está nessa hora.
+  const latest = useRef(controller);
+  latest.current = controller;
+  // Prazo que veio do cadastro do cliente anterior: não passa para o próximo.
+  const filledTerm = useRef("");
+  const justChosen = useRef("");
 
   useEffect(() => {
     if (!canSave) return;
@@ -26,6 +39,45 @@ export function QuoteCustomerPicker({ controller }: { controller: CalculatorCont
     return ()=>{active=false;unsubscribe();window.removeEventListener('focus',refresh);};
   }, [canSave]);
 
+  /** Condição de pagamento do cadastro: entra ao escolher o cliente, e numa venda que ainda não tem prazo. */
+  function fillPayment(id: string, term: string, mode: string) {
+    const sale = latest.current;
+    const chosen = justChosen.current === id;
+    justChosen.current = "";
+    const index = term ? sale.data.paymentTermLabels.indexOf(term) : -1;
+    if (index >= 0 && (chosen || (sale.paymentTermIndex === "" && !sale.editingQuote))) {
+      filledTerm.current = String(index);
+      sale.changePaymentTerm(String(index));
+      sale.setPaymentMode(mode === "installments" || mode === "single" ? mode : "");
+    } else if (chosen && filledTerm.current !== "" && filledTerm.current === sale.paymentTermIndex) {
+      filledTerm.current = "";
+      sale.changePaymentTerm("");
+      sale.setPaymentMode("");
+    }
+  }
+
+  // A ficha completa traz o lembrete do cliente para quem está vendendo.
+  const customerId = customer?.id;
+  useEffect(() => {
+    setReminder(null);
+    setSellerNames([]);
+    if (!customerId) filledTerm.current = "";
+    if (!canSave || !customerId) return;
+    let active = true;
+    getCustomer(customerId)
+      .then(async (full) => {
+        if (!active) return;
+        setReminder(activeReminder(full, new Date().toLocaleDateString("sv-SE")));
+        const links = toSalesLinks(full);
+        fillPayment(full.id, links.payment_term, links.payment_mode);
+        if (!links.seller_id) return;
+        const sellers = await listSellers().catch(() => []);
+        if (active) setSellerNames([links.seller_id, links.second_seller_id].flatMap((id) => sellers.find((seller) => seller.id === id)?.name ?? []));
+      })
+      .catch(() => { if (active) setError("Não foi possível carregar a ficha completa do cliente. Tente selecionar novamente."); });
+    return () => { active = false; };
+  }, [canSave, customerId]);
+
   if (!canSave) return null;
 
   // Cliente de uma venda em edição que foi desativado depois: continua vinculado.
@@ -35,9 +87,9 @@ export function QuoteCustomerPicker({ controller }: { controller: CalculatorCont
 
   function choose(id: string) {
     const selected = customers.find((option) => option.id === id);
+    justChosen.current = id;
     if (selected) {
       setCustomer({ id: selected.id, name: selected.legal_name, document: selected.document });
-      void getCustomer(selected.id).catch(() => setError("Não foi possível carregar a ficha completa do cliente. Tente selecionar novamente."));
     }
     else if (inactiveCustomer && inactiveCustomer.id === id) setCustomer(inactiveCustomer);
     else setCustomer(null);
@@ -56,10 +108,18 @@ export function QuoteCustomerPicker({ controller }: { controller: CalculatorCont
           options={[
             { value: "", label: "Sem cliente vinculado" },
             ...(inactiveCustomer ? [{ value: inactiveCustomer.id, label: loaded ? `${inactiveCustomer.name} (inativo)` : inactiveCustomer.name }] : []),
-            ...customers.map((option) => ({ value: option.id, label: `${option.legal_name}${option.legacy_code ? ` · ${option.legacy_code}` : ""}` })),
+            ...customers.map((option) => ({ value: option.id, label: `${option.legal_name}${option.code ? ` · ${option.code}` : ""}` })),
           ]}
         />
         <p className="field-hint">{loaded ? `${customers.length.toLocaleString("pt-BR")} clientes disponíveis do cadastro. Busque por nome ou código.` : "Carregando clientes…"}</p>
+        {sellerNames.length > 0 && <p className="field-hint">Vendedor fixo: <strong>{sellerNames[0]}</strong>. A venda sai nesse nome.{sellerNames[1] && <> Vendedor 2: <strong>{sellerNames[1]}</strong>.</>}</p>}
+        {reminder && <CustomerReminder text={reminder} />}
+        {customer && <SaleCreditNotice
+          customerId={customer.id}
+          term={controller.paymentTermIndex === "" ? null : controller.data.paymentTermLabels[Number(controller.paymentTermIndex)] ?? null}
+          mode={controller.paymentMode || null}
+          total={controller.calculation.grandTotal}
+        />}
         {error && <p className="field-error" role="alert">{error}</p>}
       </div>
     </section>

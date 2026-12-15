@@ -1,8 +1,9 @@
+import { saleSeller } from "../../domain/quotes/saleSeller";
 import type { ReactNode } from "react";
 import { AlertOctagon, ArrowDownLeft, ArrowUpRight, Building2, FilePlus2, List, MapPin, Phone, TrendingUp, Users } from "lucide-react";
 import type { DemoTables } from "../../demo/store/types";
 import type { Kpi, Period } from "../../demo/kpis/dashboard";
-import { openPayables, receivables } from "../../demo/kpis/finance";
+import { isLate, openPayables, receivables } from "../../demo/kpis/finance";
 import { addDays, isoDate } from "../../demo/store/ids";
 import { BarList } from "./Charts";
 import { Sheet } from "./DetailSheets";
@@ -37,7 +38,7 @@ function ListButton({ onList }: { onList: () => void }) {
 function SalesSheet({ kpi, tables, period, onList, onOpenQuote, onClose }: Common) {
   const approved = tables.quotes.filter((quote) => quote.status === "approved" && within(quote.approved_at, period));
   const bySeller = new Map<string, number>();
-  for (const quote of approved) bySeller.set(sellerOf(tables, quote.created_by), (bySeller.get(sellerOf(tables, quote.created_by)) ?? 0) + quote.product_subtotal);
+  for (const quote of approved) bySeller.set(sellerOf(tables, saleSeller(quote)), (bySeller.get(sellerOf(tables, saleSeller(quote))) ?? 0) + quote.product_subtotal);
   const days: { key: string; value: number }[] = [];
   for (let date = new Date(`${period.from}T12:00:00`); isoDate(date) <= period.to; date = addDays(date, 1)) {
     const key = isoDate(date);
@@ -74,7 +75,7 @@ function OpenQuotesSheet({ kpi, tables, onList, onOpenQuote, onClose }: Common) 
         {list.map((quote, index) => (
           <button type="button" key={quote.id} className="kpi-board-card" style={{ animationDelay: `${Math.min(index, 15) * 35}ms` }} onClick={() => onOpenQuote(quote.id)}>
             <strong>#{quote.quote_number} · {quote.customer_name_snapshot ?? "Sem cliente"}</strong>
-            <small>{sellerOf(tables, quote.created_by)} · {short(local(quote.created_at))}</small>
+            <small>{sellerOf(tables, saleSeller(quote))} · {short(local(quote.created_at))}</small>
             <span>{formatKpi(quote.grand_total, "currency")}</span>
           </button>
         ))}
@@ -95,8 +96,8 @@ function ConversionSheet({ kpi, tables, period, onList, onClose }: Common) {
   const issued = created.filter((quote) => quote.issued_at);
   const approved = created.filter((quote) => quote.status === "approved");
   const steps = [{ label: "Criados", value: created.length }, { label: "Enviados", value: issued.length }, { label: "Aprovados", value: approved.length }];
-  const sellers = [...new Set(created.map((quote) => quote.created_by))].map((id) => {
-    const mine = created.filter((quote) => quote.created_by === id);
+  const sellers = [...new Set(created.map(saleSeller))].map((id) => {
+    const mine = created.filter((quote) => saleSeller(quote) === id);
     const sent = mine.filter((quote) => quote.issued_at).length;
     return { label: sellerOf(tables, id), value: sent ? (mine.filter((quote) => quote.status === "approved").length / sent) * 100 : 0, sub: `${mine.length} vendas` };
   }).sort((a, b) => b.value - a.value);
@@ -199,7 +200,7 @@ function PayableSheet({ kpi, tables, today, onList, onClose }: Common) {
 function OverdueSheet({ kpi, tables, today, onList, onOpenQuote, onClose }: Common) {
   const todayKey = isoDate(today);
   const late = (due: string) => Math.round((new Date(`${todayKey}T12:00:00`).getTime() - new Date(`${due}T12:00:00`).getTime()) / 86_400_000);
-  const receivable = receivables(tables, today).filter((item) => !item.paidAt && item.dueDate < todayKey).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const receivable = receivables(tables, today).filter((item) => isLate(item, todayKey)).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const payable = openPayables(tables).filter((item) => item.dueDate < todayKey).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   return (
     <Sheet variant="center" label="Em atraso" onClose={onClose}>

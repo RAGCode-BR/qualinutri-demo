@@ -5,9 +5,22 @@ import {
   calculateCurrentOrder,
   type FreightSelection,
 } from "../../domain";
-import type { FreightFormState, ItemFormState, OrderItem } from "./calculator.types";
+import { TYPED_DISCOUNT, type DiscountFormState, type FreightFormState, type ItemFormState, type OrderItem } from "./calculator.types";
 import { quoteToCalculatorState } from "./quoteToCalculatorState";
-import { remapCatalogSelections, remapFreightSelection } from "./remapCatalogSelections";
+import { remapCatalogSelections, remapDiscountLine, remapFreightSelection } from "./remapCatalogSelections";
+import { useAuth } from "../../app/AuthProvider";
+import {
+  authorizationFits,
+  releaseReasons,
+  releaseTerms,
+  saleDiscountPercent,
+  saleDiscountProblem,
+  tableSubtotal,
+  type DiscountAuthorization,
+  type ReleaseItem,
+  type SaleDiscount,
+} from "../../domain/quotes/saleDiscount";
+import { getDiscountAuthorization } from "../../services/releasePasswordService";
 import type { SavedQuoteDetail } from "../../services/quoteService";
 import type { QuoteCustomerSnapshot } from "../../types/customer";
 
@@ -25,12 +38,12 @@ const initialItemForm: ItemFormState = {
   productIndex: "",
   paymentTermIndex: "",
   tableUnitPrice: "",
-  discountLineIndex: "",
-  customDiscountPercentage: "",
   quantity: "1",
   // Só usado no preço manual; precisa ser escolhido (sem peso presumido).
   bagWeightKg: "",
 };
+
+const initialDiscountForm: DiscountFormState = { mode: "percent", value: "", lineIndex: "" };
 
 const initialFreightForm: FreightFormState = {
   table: "",
@@ -45,11 +58,15 @@ function numberOrZero(value: string) {
 export function useCalculator() {
   const { data } = useCommercialData();
   const { discountLines, juaraFreightRates, products, regionalFreightRates } = data;
+  const { profile } = useAuth();
   const [itemForm, setItemForm] = useState<ItemFormState>(initialItemForm);
   const [freightForm, setFreightForm] = useState<FreightFormState>(initialFreightForm);
   const [items, setItems] = useState<OrderItem[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [anticipatedPayment, setAnticipatedPayment] = useState(false);
+  const [discountForm, setDiscountForm] = useState<DiscountFormState>(initialDiscountForm);
+  /** Liberação do administrador para o desconto desta venda. */
+  const [authorization, setAuthorization] = useState<DiscountAuthorization | null>(null);
   const [handlingEnabled, setHandlingEnabled] = useState(false);
   const [handlingRatePerTon, setHandlingRatePerTon] = useState(String(data.handlingRatePerTon));
   const [editingQuote, setEditingQuote] = useState<EditingQuote | null>(null);
@@ -96,6 +113,7 @@ export function useCalculator() {
       return autoFilled ? fillProductPrice(remapped, remappedTerm) : remapped;
     });
     setFreightForm((current) => remapFreightSelection(previous, data, current));
+    setDiscountForm((current) => remapDiscountLine(previous, data, current));
     // Valor padrão da chapa mudou: atualiza, a menos que o vendedor tenha digitado outro.
     setHandlingRatePerTon((current) => current === String(previous.handlingRatePerTon) ? String(data.handlingRatePerTon) : current);
   }, [data]);
@@ -132,15 +150,60 @@ export function useCalculator() {
     return { table: "none" };
   }, [freightForm, juaraFreightRates, regionalFreightRates]);
 
+  const saleDiscount = useMemo<SaleDiscount | null>(() => {
+    const value = Number.parseFloat(discountForm.value);
+    if (!(value > 0)) return null;
+    const line = discountForm.lineIndex === "" || discountForm.lineIndex === TYPED_DISCOUNT ? undefined : discountLines[Number(discountForm.lineIndex)];
+    return { mode: discountForm.mode, value, lineName: line?.name ?? null };
+  }, [discountForm, discountLines]);
+  const rawSubtotal = tableSubtotal(items);
+  const discountProblem = saleDiscountProblem(saleDiscount, rawSubtotal, anticipatedPayment);
+  const discountPercent = discountProblem ? 0 : saleDiscountPercent(saleDiscount, rawSubtotal);
+
+  // O desconto da venda vale igual para todos os itens.
+  const pricedItems = useMemo<OrderItem[]>(() => items.map((item) => ({
+    ...item,
+    lineDiscountPercentage: discountPercent,
+    discountLineIndex: discountPercent > 0 && discountForm.lineIndex !== TYPED_DISCOUNT ? discountForm.lineIndex : "",
+  })), [items, discountPercent, discountForm.mode, discountForm.lineIndex]);
+
   const calculation = useMemo(
-    () => calculateCurrentOrder(items, {
+    () => calculateCurrentOrder(pricedItems, {
       anticipatedPayment,
       freight: freightSelection,
       handlingEnabled,
       handlingRatePerTon: numberOrZero(handlingRatePerTon),
     }),
-    [anticipatedPayment, freightSelection, handlingEnabled, handlingRatePerTon, items],
+    [anticipatedPayment, freightSelection, handlingEnabled, handlingRatePerTon, pricedItems],
   );
+
+  // O que precisa da senha de um administrador, e se a liberação dada ainda cobre a venda.
+  const release = useMemo(() => {
+    const releaseItems: ReleaseItem[] = pricedItems.map((item, index) => ({
+      productId: item.productIndex === "" ? null : products[Number(item.productIndex)]?.id ?? null,
+      paymentTermId: paymentTermIndex === "" ? null : data.paymentTermIds?.[Number(paymentTermIndex)] ?? null,
+      productName: item.name,
+      tableUnitPrice: item.tableUnitPrice,
+      quantity: item.quantity,
+      lineDiscountPercentage: item.lineDiscountPercentage,
+      productSubtotal: calculation.items[index]?.productSubtotal ?? 0,
+    }));
+    const reasons = releaseReasons(releaseItems, anticipatedPayment, data);
+    const terms = releaseTerms(releaseItems, anticipatedPayment, data);
+    const byAdmin = profile?.role === "administrador";
+    const covered = authorization !== null && authorizationFits(authorization, { quoteId: editingQuote?.id ?? null, requestedBy: profile?.id ?? "", terms, now: Date.now() });
+    return {
+      reasons,
+      terms,
+      /** Precisa de liberação e o usuário não é administrador. */
+      needed: reasons.length > 0 && !byAdmin,
+      byAdmin: reasons.length > 0 && byAdmin,
+      /** Liberação dada que ainda cobre os valores da venda. */
+      authorization: covered ? authorization : null,
+      /** Havia liberação, mas a venda mudou depois dela. */
+      outdated: reasons.length > 0 && !byAdmin && authorization !== null && !covered,
+    };
+  }, [pricedItems, calculation, anticipatedPayment, data, products, paymentTermIndex, profile, authorization, editingQuote]);
 
   /**
    * Preço de tabela do produto no prazo do orçamento. Enquanto o prazo não foi
@@ -247,13 +310,6 @@ export function useCalculator() {
     setItemError(null);
     setLastRemoved(null);
 
-    const discountLine = itemForm.discountLineIndex === ""
-      ? undefined
-      : discountLines[Number(itemForm.discountLineIndex)];
-    const customDiscountPercentage = numberOrZero(itemForm.customDiscountPercentage);
-    const lineDiscountPercentage = discountLine?.percentage === null
-      ? customDiscountPercentage
-      : discountLine?.percentage ?? 0;
     // Item de produto que não está mais no catálogo (renomeado ou excluído):
     // ao editar, mantém o nome e a categoria originais.
     const previous = editingIndex === null ? undefined : items[editingIndex];
@@ -269,9 +325,8 @@ export function useCalculator() {
       tableUnitPrice,
       quantity,
       weightKg,
-      lineDiscountPercentage,
-      discountLineIndex: itemForm.discountLineIndex,
-      customDiscountPercentage,
+      // O desconto vem do bloco Desconto da venda, calculado na hora.
+      lineDiscountPercentage: 0,
       categoryName: product?.group ?? (keepOriginal ? previous.categoryName ?? null : null),
     };
 
@@ -292,10 +347,6 @@ export function useCalculator() {
       productIndex: item.productIndex,
       paymentTermIndex: "",
       tableUnitPrice: String(item.tableUnitPrice),
-      discountLineIndex: item.discountLineIndex,
-      customDiscountPercentage: item.customDiscountPercentage
-        ? String(item.customDiscountPercentage)
-        : "",
       quantity: String(item.quantity),
       bagWeightKg: String(item.weightKg),
     });
@@ -335,6 +386,15 @@ export function useCalculator() {
     setEditingIndex(null);
     resetItemForm();
     setFreightForm(state.freightForm);
+    setDiscountForm(state.discount);
+    setAuthorization(null);
+    // A liberação já ligada a esta venda continua valendo enquanto os valores não mudarem.
+    if (quote.discount_authorization_id) {
+      const quoteId = quote.id;
+      getDiscountAuthorization(quote.discount_authorization_id)
+        .then((found) => { if (found?.quoteId === quoteId) setAuthorization(found); })
+        .catch(() => { /* sem a liberação, a senha é pedida de novo ao salvar */ });
+    }
     setAnticipatedPayment(state.anticipatedPayment);
     setHandlingEnabled(state.handlingEnabled);
     setHandlingRatePerTon(state.handlingRatePerTon);
@@ -366,9 +426,34 @@ export function useCalculator() {
     setEditingIndex(null);
     resetItemForm();
     setFreightForm(initialFreightForm);
+    setDiscountForm(initialDiscountForm);
+    setAuthorization(null);
     setAnticipatedPayment(false);
     setHandlingEnabled(false);
     setHandlingRatePerTon(String(data.handlingRatePerTon));
+  }
+
+  /**
+   * Escolha do desconto: uma linha da política com percentual fixo preenche a
+   * porcentagem; "Outro / personalizado" ou "Outro desconto" deixam digitar % ou R$.
+   */
+  function changeDiscountLine(lineIndex: string) {
+    const line = lineIndex === "" || lineIndex === TYPED_DISCOUNT ? undefined : discountLines[Number(lineIndex)];
+    if (lineIndex === "") setDiscountForm(initialDiscountForm);
+    else if (line && line.percentage !== null) setDiscountForm({ mode: "percent", value: String(line.percentage), lineIndex });
+    else setDiscountForm((current) => ({ ...current, lineIndex, value: isTyped(current.lineIndex) ? current.value : "" }));
+  }
+
+  function isTyped(lineIndex: string) {
+    return lineIndex === TYPED_DISCOUNT || (lineIndex !== "" && discountLines[Number(lineIndex)]?.percentage === null);
+  }
+
+  function changeDiscountMode(mode: DiscountFormState["mode"]) {
+    setDiscountForm((current) => current.mode === mode ? current : { ...current, mode, value: "" });
+  }
+
+  function changeDiscountValue(value: string) {
+    setDiscountForm((current) => ({ ...current, value }));
   }
 
   const showManualWeight = itemForm.productIndex === "" || !products[Number(itemForm.productIndex)]?.weightKg;
@@ -377,7 +462,21 @@ export function useCalculator() {
     data,
     itemForm,
     freightForm,
-    items,
+    /** Itens com o desconto da venda aplicado. */
+    items: pricedItems,
+    discountForm,
+    saleDiscount: discountProblem ? null : saleDiscount,
+    discountPercent,
+    discountProblem,
+    /** Soma dos produtos pelo preço de tabela, antes do desconto. */
+    tableSubtotal: rawSubtotal,
+    changeDiscountLine,
+    changeDiscountMode,
+    changeDiscountValue,
+    /** O vendedor digita o desconto (em vez de usar uma linha com percentual fixo). */
+    discountTyped: isTyped(discountForm.lineIndex),
+    release,
+    setAuthorization,
     editingIndex,
     anticipatedPayment,
     handlingEnabled,

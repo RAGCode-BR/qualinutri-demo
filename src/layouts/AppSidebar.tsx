@@ -5,6 +5,7 @@ import {
 import logoUrl from "../assets/qualinutri-logo.svg";
 import { useAuth } from "../app/AuthProvider";
 import { DEMO_HIDDEN_TABS } from "../demo/config";
+import { can } from "../domain/access/permissions";
 import type { UserProfile } from "../types/auth";
 
 export type TabId = "registrations" | "sellers" | "analytics" | "chat" | "nutrition" | "finance" | "fiscal" | "credit" | "fleet" | "production" | "approvals" | "yard" | "dashboard" | "calculator" | "discounts" | "terms" | "prices" | "freight" | "policy" | "customers" | "quotes" | "reports" | "updates" | "visits" | "loads" | "checklist" | "users";
@@ -99,10 +100,11 @@ export function canAccessTab(tab: TabId, viewer: Viewer) {
   if (hiddenTabs.has(tab)) return false;
   const previewLogins = previewTabs[tab];
   if (previewLogins && !previewLogins.includes(viewer?.login ?? "")) return false;
-  if (tab === "registrations") return role === "administrador" || role === "comercial";
+  if (tab === "customers" || tab === "registrations") return can(viewer, "customers.view");
+  if (tab === "credit") return can(viewer, "customers.credit");
   if (tab === "users" || tab === "updates" || tab === "finance" || tab === "fiscal") return role === "administrador";
-  if (tab === "credit" || tab === "approvals") return role === "administrador" || role === "comercial";
-  if (tab === "customers" || tab === "quotes" || tab === "reports" || tab === "visits" || tab === "loads" || tab === "yard") return role === "administrador" || role === "comercial";
+  if (tab === "approvals") return role === "administrador" || role === "comercial";
+  if (tab === "quotes" || tab === "reports" || tab === "visits" || tab === "loads" || tab === "yard") return role === "administrador" || role === "comercial";
   return true;
 }
 

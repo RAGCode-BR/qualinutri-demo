@@ -2,6 +2,7 @@ import logoUrl from "../../../assets/qualinutri-logo-green.svg";
 import type { DemoTables } from "../../../demo/store/types";
 import { installmentsFor } from "../../../demo/kpis/finance";
 import { formatCurrency, formatNumber } from "../../../utils/formatters";
+import { cityLine, deliveryPlace, streetLine } from "../../../domain/customers/addresses";
 
 export type DeliveryStop = {
   key: string;
@@ -35,7 +36,7 @@ export function DeliveryDocument({ tables, loadId, stop, total }: { tables: Demo
   const load = tables.loads.find((item) => item.id === loadId);
   if (!load) return null;
   const customer = stop.customerId ? tables.customers.find((item) => item.id === stop.customerId) : undefined;
-  const address = customer?.address && typeof customer.address === "object" && !Array.isArray(customer.address) ? customer.address as Record<string, string | null> : {};
+  const address = deliveryPlace(customer);
   const lines = tables.load_items.filter((item) => item.load_id === loadId && stop.quoteIds.includes(item.quote_id));
   const quotes = stop.quoteIds.map((id) => tables.quotes.find((item) => item.id === id)).filter((item) => !!item);
   const mdfe = tables.erp.mdfe.find((item) => item.loadId === loadId && item.status !== "cancelado");
@@ -65,8 +66,8 @@ export function DeliveryDocument({ tables, loadId, stop, total }: { tables: Demo
         <h3>Destinatário</h3>
         <div><span>Cliente</span><strong>{stop.customer}</strong></div>
         <div><span>CPF/CNPJ</span><strong>{customer?.document ?? quotes[0]?.customer_document_snapshot ?? "—"}</strong></div>
-        <div><span>Telefone</span><strong>{customer?.phone ?? "—"}</strong></div>
-        <div><span>Endereço de entrega</span><strong>{[address.street, address.district, address.city && `${address.city}/${address.state ?? "MT"}`].filter(Boolean).join(" · ") || "—"}</strong></div>
+        <div><span>Telefone</span><strong>{address.phone || customer?.phone || "—"}</strong></div>
+        <div><span>Endereço de entrega</span><strong>{[address.name, streetLine(address), address.district, cityLine(address)].filter(Boolean).join(" · ") || "—"}</strong></div>
         <div><span>Pedido(s)</span><strong>{quotes.map((quote) => `nº ${quote.quote_number}`).join(", ")}</strong></div>
       </section>
 

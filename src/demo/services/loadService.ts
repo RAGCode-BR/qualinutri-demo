@@ -1,3 +1,4 @@
+import { deliveryPlace, type CustomerAddress } from "../../domain/customers/addresses";
 import { summarizeLoad, type Packing, type PalletSettings } from "../../domain/loads/summarizeLoad";
 import type { Database, Json } from "../../types/database.types";
 import { getDemoViewer } from "../app/session";
@@ -139,7 +140,7 @@ export type LoadDetailItem = {
     quote_number: number;
     customer_id: string | null;
     customer_name_snapshot: string | null;
-    customers: { phone: string | null; address: Json | null } | null;
+    customers: { phone: string | null; /** Local de entrega. */ address: CustomerAddress & { name: string } } | null;
   } | null;
 };
 
@@ -159,7 +160,7 @@ export async function getLoad(loadId: string): Promise<LoadDetail> {
         id: item.id, quote_item_id: item.quote_item_id, quote_id: item.quote_id, quantity: item.quantity, weight_kg_snapshot: Number(item.weight_kg_snapshot),
         packing: (item.packing === "pallet" ? "pallet" : "loose") as Packing, stop_order: item.stop_order,
         quote_items: quoteItem ? { product_name_snapshot: quoteItem.product_name_snapshot, display_order: quoteItem.display_order } : null,
-        quotes: quote ? { quote_number: quote.quote_number, customer_id: quote.customer_id, customer_name_snapshot: quote.customer_name_snapshot, customers: customer ? { phone: customer.phone, address: customer.address } : null } : null,
+        quotes: quote ? { quote_number: quote.quote_number, customer_id: quote.customer_id, customer_name_snapshot: quote.customer_name_snapshot, customers: customer ? { phone: deliveryPlace(customer).phone || customer.phone, address: deliveryPlace(customer) } : null } : null,
       };
     }).sort((a, b) => a.stop_order - b.stop_order
       || (a.quotes?.quote_number ?? 0) - (b.quotes?.quote_number ?? 0)

@@ -4,7 +4,7 @@ type DialogProps = {
   title: string;
   description?: ReactNode;
   onClose: () => void;
-  size?: "small" | "medium";
+  size?: "small" | "medium" | "large";
   /**
    * Fecha ao clicar no fundo. Só para confirmações curtas: em janelas com
    * formulário, um toque fora sem querer perderia o que foi digitado.
@@ -32,7 +32,8 @@ export function Dialog({ title, description, onClose, size = "medium", dismissib
       className={`dialog is-${size}`}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      // O "cancelar" de uma janela aberta por cima, ou da escolha de arquivo, também chega aqui: não é desta janela.
+      onCancel={(event) => { if (event.target !== ref.current) return; event.preventDefault(); onClose(); }}
       // Só fecha se o clique começou e terminou no fundo (selecionar texto e soltar fora não fecha).
       onPointerDown={(event) => { pressedOnBackdrop.current = event.target === ref.current; }}
       onClick={(event) => {

@@ -115,6 +115,127 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_policy: {
+        Row: {
+          id: boolean
+          rules: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: boolean
+          rules?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: boolean
+          rules?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      customer_credit: {
+        Row: {
+          created_at: string
+          customer_id: string
+          limit_entry: Json | null
+          limit_history: Json
+          release_open: boolean
+          release_quote_number: number | null
+          released_at: string | null
+          released_by: string | null
+          terms: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          customer_id: string
+          limit_entry?: Json | null
+          limit_history?: Json
+          release_open?: boolean
+          release_quote_number?: number | null
+          released_at?: string | null
+          released_by?: string | null
+          terms?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          limit_entry?: Json | null
+          limit_history?: Json
+          release_open?: boolean
+          release_quote_number?: number | null
+          released_at?: string | null
+          released_by?: string | null
+          terms?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_credit_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_files: {
+        Row: {
+          added_at: string
+          added_by: string | null
+          added_by_name: string
+          customer_id: string
+          description: string | null
+          id: string
+          kind: string
+          mime_type: string
+          name: string
+          size_bytes: number
+          storage_path: string
+        }
+        Insert: {
+          added_at?: string
+          added_by?: string | null
+          added_by_name?: string
+          customer_id: string
+          description?: string | null
+          id?: string
+          kind: string
+          mime_type: string
+          name: string
+          size_bytes: number
+          storage_path?: never
+        }
+        Update: {
+          added_at?: string
+          added_by?: string | null
+          added_by_name?: string
+          customer_id?: string
+          description?: string | null
+          id?: string
+          kind?: string
+          mime_type?: string
+          name?: string
+          size_bytes?: number
+          storage_path?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_files_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_properties: {
         Row: {
           active: boolean
@@ -165,54 +286,159 @@ export type Database = {
       customers: {
         Row: {
           active: boolean
+          activity: string | null
           address: Json | null
+          billing_address: Json | null
+          category: string | null
+          code: string | null
+          contacts: Json
           created_at: string
           created_by: string | null
+          customer_references: Json
+          delivery_addresses: Json
+          delivery_region: string | null
           document: string | null
           email: string | null
           id: string
+          ie_indicator: string | null
+          integration_id: string | null
+          kind: string
           legacy_code: string | null
           legacy_details: Json | null
           legal_name: string
+          legend_color: string | null
+          legend_label: string | null
+          note_entry: string | null
           notes: string | null
+          notes_history: Json
+          person_type: string | null
+          personal_details: Json | null
           phone: string | null
+          phone_secondary: string | null
+          registered_on: string
+          reminder: string | null
+          reminder_always: boolean
+          reminder_on_boleto: boolean
+          reminder_until: string | null
+          renasem: string | null
+          rg: string | null
+          rg_issued_on: string | null
+          rg_issuer: string | null
+          rg_state: string | null
+          sales_defaults: Json | null
+          second_seller_id: string | null
+          seller_id: string | null
+          state_registration: string | null
+          tax_details: Json | null
           trade_name: string | null
           updated_at: string
           updated_by: string | null
+          website: string | null
+          whatsapp: string | null
         }
         Insert: {
           active?: boolean
+          activity?: string | null
           address?: Json | null
+          billing_address?: Json | null
+          category?: string | null
+          code?: string | null
+          contacts?: Json
           created_at?: string
           created_by?: string | null
+          customer_references?: Json
+          delivery_addresses?: Json
+          delivery_region?: string | null
           document?: string | null
           email?: string | null
           id?: string
+          ie_indicator?: string | null
+          integration_id?: string | null
+          kind?: string
           legacy_code?: string | null
           legacy_details?: Json | null
           legal_name: string
+          legend_color?: string | null
+          legend_label?: string | null
+          note_entry?: string | null
           notes?: string | null
+          notes_history?: Json
+          person_type?: string | null
+          personal_details?: Json | null
           phone?: string | null
+          phone_secondary?: string | null
+          registered_on?: string
+          reminder?: string | null
+          reminder_always?: boolean
+          reminder_on_boleto?: boolean
+          reminder_until?: string | null
+          renasem?: string | null
+          rg?: string | null
+          rg_issued_on?: string | null
+          rg_issuer?: string | null
+          rg_state?: string | null
+          sales_defaults?: Json | null
+          second_seller_id?: string | null
+          seller_id?: string | null
+          state_registration?: string | null
+          tax_details?: Json | null
           trade_name?: string | null
           updated_at?: string
           updated_by?: string | null
+          website?: string | null
+          whatsapp?: string | null
         }
         Update: {
           active?: boolean
+          activity?: string | null
           address?: Json | null
+          billing_address?: Json | null
+          category?: string | null
+          code?: string | null
+          contacts?: Json
           created_at?: string
           created_by?: string | null
+          customer_references?: Json
+          delivery_addresses?: Json
+          delivery_region?: string | null
           document?: string | null
           email?: string | null
           id?: string
+          ie_indicator?: string | null
+          integration_id?: string | null
+          kind?: string
           legacy_code?: string | null
           legacy_details?: Json | null
           legal_name?: string
+          legend_color?: string | null
+          legend_label?: string | null
+          note_entry?: string | null
           notes?: string | null
+          notes_history?: Json
+          person_type?: string | null
+          personal_details?: Json | null
           phone?: string | null
+          phone_secondary?: string | null
+          registered_on?: string
+          reminder?: string | null
+          reminder_always?: boolean
+          reminder_on_boleto?: boolean
+          reminder_until?: string | null
+          renasem?: string | null
+          rg?: string | null
+          rg_issued_on?: string | null
+          rg_issuer?: string | null
+          rg_state?: string | null
+          sales_defaults?: Json | null
+          second_seller_id?: string | null
+          seller_id?: string | null
+          state_registration?: string | null
+          tax_details?: Json | null
           trade_name?: string | null
           updated_at?: string
           updated_by?: string | null
+          website?: string | null
+          whatsapp?: string | null
         }
         Relationships: []
       }
@@ -933,6 +1159,7 @@ export type Database = {
           customer_document_snapshot: string | null
           customer_id: string | null
           customer_name_snapshot: string | null
+          discount_authorization_id: string | null
           discount_table_id: string | null
           economy_total: number
           expires_at: string | null
@@ -943,6 +1170,7 @@ export type Database = {
           grand_total: number
           notes: string | null
           payment_mode: string | null
+          sale_discount: Json | null
           handling_rate_per_ton_snapshot: number
           handling_rate_table_id: string | null
           handling_total: number
@@ -953,6 +1181,8 @@ export type Database = {
           price_table_id: string | null
           product_subtotal: number
           quote_number: number
+          second_seller_id: string | null
+          seller_id: string | null
           status: string
           updated_at: string
           updated_by: string | null
@@ -960,6 +1190,8 @@ export type Database = {
         Insert: {
           notes?: string | null
           payment_mode?: string | null
+          sale_discount?: Json | null
+          discount_authorization_id?: string | null
           anticipated_discount_percentage?: number
           anticipated_payment?: boolean
           approved_at?: string | null
@@ -988,6 +1220,8 @@ export type Database = {
           price_table_id?: string | null
           product_subtotal: number
           quote_number?: never
+          second_seller_id?: string | null
+          seller_id?: string | null
           status?: string
           updated_at?: string
           updated_by?: string | null
@@ -995,6 +1229,8 @@ export type Database = {
         Update: {
           notes?: string | null
           payment_mode?: string | null
+          sale_discount?: Json | null
+          discount_authorization_id?: string | null
           anticipated_discount_percentage?: number
           anticipated_payment?: boolean
           approved_at?: string | null
@@ -1023,6 +1259,8 @@ export type Database = {
           price_table_id?: string | null
           product_subtotal?: number
           quote_number?: never
+          second_seller_id?: string | null
+          seller_id?: string | null
           status?: string
           updated_at?: string
           updated_by?: string | null
@@ -1356,6 +1594,38 @@ export type Database = {
     }
     Functions: {
       apply_catalog_update: { Args: { p_payload: Json }; Returns: Json }
+      authorize_sale_discount: {
+        Args: { p_admin: string; p_password: string; p_subtotal: number; p_concession: number; p_anticipated: boolean }
+        Returns: Json
+      }
+      get_discount_authorization: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          admin_id: string
+          admin_name: string
+          requested_by: string
+          created_at: string
+          quote_id: string | null
+          approved_subtotal: number
+          approved_concession: number
+          anticipated_payment: boolean
+        }[]
+      }
+      has_release_password: { Args: never; Returns: boolean }
+      list_release_admins: {
+        Args: never
+        Returns: {
+          id: string
+          name: string
+          has_password: boolean
+        }[]
+      }
+      set_release_password: { Args: { p_password: string }; Returns: undefined }
+      release_sale_credit: {
+        Args: { p_customer: string; p_admin: string; p_password: string }
+        Returns: Json
+      }
       can_manage_sales: { Args: never; Returns: boolean }
       create_quote: {
         Args: { p_items: Json; p_quote: Json }
@@ -1426,6 +1696,10 @@ export type Database = {
         Returns: undefined
       }
       deactivate_vehicle: { Args: { p_vehicle_id: string }; Returns: undefined }
+      delete_customer_note: {
+        Args: { p_customer_id: string; p_note_id: string }
+        Returns: undefined
+      }
       load_candidates: {
         Args: { p_load_id?: string | null }
         Returns: {

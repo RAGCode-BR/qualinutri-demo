@@ -26,6 +26,8 @@ export function mapQuoteSnapshotToPayload(snapshot: QuoteSnapshot) {
     expires_at: null,
     notes: snapshot.notes,
     payment_mode: snapshot.paymentMode,
+    sale_discount: snapshot.saleDiscount ? { mode: snapshot.saleDiscount.mode, value: snapshot.saleDiscount.value, line_name: snapshot.saleDiscount.lineName ?? null } : null,
+    discount_authorization_id: snapshot.discountAuthorizationId ?? null,
   };
   const items = snapshot.items.map((item) => ({
     display_order: item.displayOrder,

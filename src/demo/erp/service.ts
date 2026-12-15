@@ -34,6 +34,7 @@ export async function anticipate(keys: string[], bankId: BankId): Promise<Antici
   db.write((current) => {
     const bank = current.erp.banks.find((item) => item.id === bankId);
     if (!bank) throw new ErpError("Banco não encontrado.");
+    if (!bank.monthlyRate) throw new ErpError(`A taxa de desconto do ${bank.name} não está cadastrada.`);
     const now = today();
     const date = isoDate(now);
     const already = anticipatedKeys(current);

@@ -44,8 +44,16 @@ export type DemoTables = {
   catalog: DemoCatalog;
   profiles: DemoUser[];
   customers: Row<"customers">[];
+  /** Crédito e travas da venda (dados antigos não têm). */
+  customer_credit?: Row<"customer_credit">[];
+  /** Números da sugestão de limite; ausente, valem os padrões. */
+  credit_policy?: Row<"credit_policy">;
   customer_properties: Row<"customer_properties">[];
   quotes: Row<"quotes">[];
+  /** Senha de liberação de cada administrador, guardada como hash (dados antigos não têm). */
+  release_passwords?: { admin_id: string; hash: string; updated_at: string }[];
+  /** Liberações de desconto dadas com a senha de um administrador. */
+  discount_authorizations?: import("../../domain/quotes/saleDiscount").DiscountAuthorization[];
   quote_items: Row<"quote_items">[];
   visits: Row<"visits">[];
   vehicles: Row<"vehicles">[];

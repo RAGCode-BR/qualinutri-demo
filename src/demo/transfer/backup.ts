@@ -78,6 +78,9 @@ function isPristine(text: string) {
       typeof profiles[0].createdAt !== "string" || typeof settings.updated_at !== "string") return false;
     expected.profiles[0].createdAt = profiles[0].createdAt;
     expected.pallet_settings.updated_at = settings.updated_at;
+    // Áreas vazias gravadas antes de Sicoob e Itaú virem cadastrados continuam sendo vazias.
+    const erp = value.tables.erp;
+    if (record(erp) && Array.isArray(erp.banks) && erp.banks.length === 0) expected.erp.banks = [];
     return value.cleaned === true && JSON.stringify(expected) === JSON.stringify(value.tables);
   } catch {
     return false;

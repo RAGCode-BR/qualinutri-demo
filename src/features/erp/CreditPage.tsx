@@ -1,22 +1,30 @@
 import { useEffect, useMemo, useState } from "react";
-import { FilePlus2, FileText, Maximize2, MessageCircle, Paperclip, Search, Send, ShieldCheck } from "lucide-react";
+import { FilePlus2, FileText, SlidersHorizontal, Maximize2, MessageCircle, Paperclip, Search, Send, ShieldCheck } from "lucide-react";
 import { useNavigate } from "../../app/NavigationContext";
 import { clearCreditCustomer, createThread, peekCreditCustomer, requestThread } from "../../demo/chat/service";
 import { useQuoteEditing } from "../../app/QuoteEditingContext";
 import { useDemoTables } from "../../demo/app/useDemoTables";
 import { customerScore } from "../../demo/erp/finance";
+import { LimitPolicyDialog, LimitReview } from "../customers/LimitSuggestion";
+import { cleanWorkspaceEnabled } from "../../demo/store/mode";
+import { customerPosition, customersToReview, customerSuggestion } from "../../demo/services/customerCreditService";
+import { FILES_WARNING } from "../../domain/customers/files";
+import { currentConcept } from "../../domain/customers/credit";
+import { customerIe } from "../../demo/erp/ie";
 import { requestApproval, sendChat } from "../../demo/erp/service";
-import { storeEvidence } from "../../demo/checklist/evidence";
-import type { EvidenceRef } from "../../demo/checklist/types";
+import { addCustomerDocuments, listCustomerDocuments, type CustomerDocument } from "../../demo/services/customerDocumentService";
+import { useAuth } from "../../app/AuthProvider";
+import { can } from "../../domain/access/permissions";
 import { today } from "../../demo/store/ids";
+import type { DemoTables } from "../../demo/store/types";
 import { BarList } from "../../components/demo/Charts";
 import { Sheet } from "../../components/demo/DetailSheets";
-import { EvidenceThumb, Lightbox, Ring } from "../checklist/shared";
+import { Ring } from "../checklist/shared";
+import { CustomerFileDialog, FileThumb } from "../customers/CustomerFiles";
 import { Chip, dateBr, money } from "./shared";
 import { FileDropZone } from "../../components/demo/FileDropZone";
 
 const levelTone = { verde: "good", amarelo: "warn", vermelho: "bad" } as const;
-const docsKey = (id: string) => `qualinutri-demo:docs:${id}`;
 
 function normalize(text: string) {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -26,10 +34,14 @@ export function CreditPage() {
   const tables = useDemoTables();
   const now = today();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "vermelho" | "amarelo">("all");
+  const [filter, setFilter] = useState<"all" | "vermelho" | "amarelo" | "review">("all");
+  const { profile } = useAuth();
+  const canLimit = can(profile, "customers.creditLimit");
+  const [editingRule, setEditingRule] = useState(false);
+  const toReview = useMemo(() => canLimit ? customersToReview(tables) : new Set<string>(), [tables, canLimit]);
   const scored = useMemo(() => tables.customers.filter((customer) => customer.active).map((customer) => ({ customer, score: customerScore(tables, customer.id, now) })), [tables]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = scored
-    .filter((row) => filter === "all" || row.score.level === filter)
+    .filter((row) => filter === "all" || (filter === "review" ? toReview.has(row.customer.id) : row.score.level === filter))
     .filter((row) => !query || normalize(`${row.customer.legal_name} ${row.customer.document ?? ""}`).includes(normalize(query)))
     .sort((a, b) => a.score.score - b.score.score);
   // Vindo de uma conversa ("Abrir cliente 360°"), já abre no cliente dela.
@@ -46,12 +58,17 @@ export function CreditPage() {
           <button type="button" role="radio" aria-checked={filter === "vermelho"} onClick={() => setFilter("vermelho")}>Vermelho {counts.vermelho}</button>
           <button type="button" role="radio" aria-checked={filter === "amarelo"} onClick={() => setFilter("amarelo")}>Atenção {counts.amarelo}</button>
         </div>
+        {canLimit && <div className="credit-tools">
+          <button type="button" className="secondary-button compact-secondary" aria-pressed={filter === "review"} onClick={() => setFilter(filter === "review" ? "all" : "review")}>{filter === "review" ? "Ver todos" : `Reavaliar limite (${toReview.size})`}</button>
+          <button type="button" className="secondary-button compact-secondary" onClick={() => setEditingRule(true)}><SlidersHorizontal size={14} aria-hidden="true" />&nbsp;Regra do limite</button>
+        </div>}
+        {filter === "review" && <p className="muted">{toReview.size ? "Limite definido há mais de 90 dias." : "Nenhum limite com reavaliação vencida."}</p>}
         <ul>
           {list.map(({ customer, score }) => (
             <li key={customer.id}>
               <button type="button" aria-pressed={selectedId === customer.id} onClick={() => setSelectedId(customer.id)}>
                 <span className={`score-dot is-${score.level}`} aria-label={`Score ${score.level}`} />
-                <span className="credit-name"><strong>{customer.legal_name}</strong><small>{score.lateTitles ? `${score.lateTitles} em atraso · ${score.maxLate} dias` : `Em aberto ${money(score.openAmount)}`}</small></span>
+                <span className="credit-name"><strong>{customer.legal_name}</strong><small>{filter === "review" ? reviewLine(tables, customer.id) : score.lateTitles ? `${score.lateTitles} em atraso · ${score.maxLate} dias` : `Em aberto ${money(score.openAmount)}`}</small></span>
                 <b>{score.score}</b>
               </button>
             </li>
@@ -59,8 +76,16 @@ export function CreditPage() {
         </ul>
       </aside>
       {selectedId ? <Customer360 key={selectedId} customerId={selectedId} /> : <p className="muted">Escolha um cliente.</p>}
+      {editingRule && <LimitPolicyDialog onClose={() => setEditingRule(false)} />}
     </div>
   );
+}
+
+/** "R$ 400,00 → R$ 1.050,00": o limite de hoje e o que a conta sugere. */
+function reviewLine(tables: DemoTables, customerId: string) {
+  const { credit } = customerPosition(tables, customerId);
+  const { amount } = customerSuggestion(tables, customerId);
+  return `R$ ${credit.limit} → ${amount === null ? "sem sugestão" : money(amount)}`;
 }
 
 function Customer360({ customerId }: { customerId: string }) {
@@ -70,7 +95,9 @@ function Customer360({ customerId }: { customerId: string }) {
   const navigate = useNavigate();
   const customer = tables.customers.find((item) => item.id === customerId)!;
   const score = customerScore(tables, customerId, now);
-  const ie = tables.erp.ie.find((item) => item.customerId === customerId);
+  const ie = customerIe(tables, customerId);
+  const { credit, available } = customerPosition(tables, customerId);
+  const concept = currentConcept(credit, score);
   const quotes = tables.quotes.filter((quote) => quote.customer_id === customerId).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const approved = quotes.filter((quote) => quote.status === "approved");
   const items = tables.quote_items.filter((item) => approved.some((quote) => quote.id === item.quote_id));
@@ -78,8 +105,11 @@ function Customer360({ customerId }: { customerId: string }) {
   for (const item of items) byProduct.set(item.product_name_snapshot, (byProduct.get(item.product_name_snapshot) ?? 0) + item.quantity);
   const avgDiscount = items.length ? items.reduce((sum, item) => sum + item.total_discount_percentage, 0) / items.length : 0;
   const ticket = approved.length ? approved.reduce((sum, quote) => sum + quote.product_subtotal, 0) / approved.length : 0;
-  const [docs, setDocs] = useState<EvidenceRef[]>(() => { try { return JSON.parse(localStorage.getItem(docsKey(customerId)) ?? "[]"); } catch { return []; } });
-  const [preview, setPreview] = useState<{ url: string; type?: string } | null>(null);
+  const { profile } = useAuth();
+  const canSeeDocuments = can(profile, "customers.documents");
+  const [docs, setDocs] = useState<CustomerDocument[]>(() => canSeeDocuments ? listCustomerDocuments(customerId) : []);
+  const [docsError, setDocsError] = useState("");
+  const [preview, setPreview] = useState<CustomerDocument | null>(null);
   const [agRisk, setAgRisk] = useState(false);
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
@@ -88,12 +118,12 @@ function Customer360({ customerId }: { customerId: string }) {
 
   async function addFiles(files: FileList | null) {
     if (!files?.length) return;
-    const stored = await Promise.all([...files].slice(0, 8).map((file) => storeEvidence(file)));
-    setDocs((current) => {
-      const next = [...current, ...stored];
-      try { localStorage.setItem(docsKey(customerId), JSON.stringify(next)); } catch { /* sem armazenamento */ }
-      return next;
-    });
+    setDocsError("");
+    try {
+      setDocs(await addCustomerDocuments(customerId, [...files]));
+    } catch (error) {
+      setDocsError(error instanceof Error ? error.message : "Não foi possível guardar os documentos.");
+    }
   }
 
   return (
@@ -106,12 +136,14 @@ function Customer360({ customerId }: { customerId: string }) {
           <p>{customer.document ?? "Sem documento"} · {customer.phone ?? "sem telefone"}</p>
           <div className="credit-chips">
             <Chip tone={levelTone[score.level]}>{score.level === "vermelho" ? `Bloqueio: ${score.maxLate} dias de atraso` : score.level === "amarelo" ? "Atenção" : "Bom pagador"}</Chip>
-            <Chip tone={ie?.status === "ativa" ? "good" : "bad"}><ShieldCheck size={12} aria-hidden="true" /> IE {ie?.ie ?? "—"} · {ie?.status ?? "sem IE"}</Chip>
+            {concept && <Chip tone={concept === "Bom" ? "good" : "warn"}>Conceito: {concept}</Chip>}
+            <Chip tone={ie?.status === "ativa" ? "good" : ie?.status === "não consultada" ? "muted" : "bad"}><ShieldCheck size={12} aria-hidden="true" /> IE {ie?.ie ?? "—"} · {ie?.status ?? "sem IE"}</Chip>
           </div>
         </div>
         <div className="credit-actions">
           <button type="button" className="primary-button compact-button" onClick={() => openCalculatorForCustomer({ id: customer.id, name: customer.legal_name, document: customer.document })}><FilePlus2 size={15} aria-hidden="true" />&nbsp;Nova venda</button>
-          <button type="button" className="secondary-button compact-secondary" onClick={() => setAgRisk(true)}>Consultar AG Risk</button>
+          {/* Consulta simulada: só na demonstração, nunca sobre clientes reais. */}
+          {!cleanWorkspaceEnabled && <button type="button" className="secondary-button compact-secondary" onClick={() => setAgRisk(true)}>Consultar AG Risk</button>}
           <button type="button" className="secondary-button compact-secondary" onClick={() => void requestApproval({ kind: "credito", title: `Revisar crédito: ${customer.legal_name}`, detail: `Score ${score.score}; em aberto ${money(score.openAmount)}.` }).then(() => setNotice("Pedido enviado para a gestão aprovar."))}>Pedir aprovação de crédito</button>
         </div>
       </section>
@@ -121,8 +153,11 @@ function Customer360({ customerId }: { customerId: string }) {
         <div className="strip-card"><span className="strip-label">Ticket médio</span><strong className="strip-value">{money(ticket)}</strong><span className="strip-caption">{approved.length} pedidos aprovados</span></div>
         <div className="strip-card is-warn"><span className="strip-label">Em aberto</span><strong className="strip-value">{money(score.openAmount)}</strong></div>
         <div className={`strip-card${score.lateAmount ? " is-bad" : ""}`}><span className="strip-label">Em atraso</span><strong className="strip-value">{money(score.lateAmount)}</strong><span className="strip-caption">{score.lateTitles} títulos</span></div>
+        <div className={`strip-card${available !== null && available < 0 ? " is-bad" : ""}`}><span className="strip-label">Limite disponível</span><strong className="strip-value">{available === null ? "—" : money(available)}</strong><span className="strip-caption">{available === null ? "sem limite definido" : `de R$ ${credit.limit}`}</span></div>
         <div className="strip-card"><span className="strip-label">Desconto médio concedido</span><strong className="strip-value">{avgDiscount.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</strong></div>
       </section>
+
+      {can(profile, "customers.creditLimit") && <LimitReview customerId={customerId} />}
 
       <div className="dash-columns">
         <section className="dash-card">
@@ -138,11 +173,13 @@ function Customer360({ customerId }: { customerId: string }) {
             {quotes.length === 0 && <li className="muted">Sem pedidos.</li>}
           </ul>
         </section>
-        <section className="dash-card">
+        {canSeeDocuments && <section className="dash-card">
           <header className="dash-card-head"><h2>Documentos do cliente</h2><span className="erp-chip is-muted"><Paperclip size={12} aria-hidden="true" /> {docs.length} anexos</span></header>
           <FileDropZone onFiles={(files) => void addFiles(files)} accept="image/*,application/pdf,audio/*" label="Arraste ficha, comprovantes, autorização assinada" hint="PDF, fotos, prints ou áudios do WhatsApp" />
-          {docs.length > 0 && <div className="ck-thumbs">{docs.map((doc) => <EvidenceThumb key={doc.id} evidence={doc} onOpen={(url, type) => setPreview({ url, type })} />)}</div>}
-        </section>
+          <p className="muted">{FILES_WARNING}</p>
+          {docsError && <p className="auth-error" role="alert">{docsError}</p>}
+          {docs.length > 0 && <div className="file-thumbs">{docs.map((doc) => <FileThumb key={doc.id} file={doc} onClick={() => setPreview(doc)} />)}</div>}
+        </section>}
         <section className="dash-card">
           <header className="dash-card-head"><h2><MessageCircle size={16} aria-hidden="true" /> Conversa interna sobre o cliente</h2><button type="button" className="secondary-button compact-secondary" onClick={() => { createThread({ kind: "cliente", customerId }); requestThread(thread); navigate("chat"); }}><Maximize2 size={14} aria-hidden="true" />&nbsp;Ampliar</button></header>
           <ul className="chat">
@@ -155,7 +192,7 @@ function Customer360({ customerId }: { customerId: string }) {
           </form>
         </section>
       </div>
-      {preview && <Lightbox url={preview.url} type={preview.type} onClose={() => setPreview(null)} />}
+      {preview && <CustomerFileDialog file={preview} onClose={() => setPreview(null)} />}
       {agRisk && (
         <Sheet variant="center" label="Consulta AG Risk" onClose={() => setAgRisk(false)}>
           <div className="kpi-sheet">
@@ -164,7 +201,6 @@ function Customer360({ customerId }: { customerId: string }) {
               <div><dt>Restrições</dt><dd>{score.level === "vermelho" ? "1 protesto em cartório" : "Nada consta"}</dd></div>
               <div><dt>Cônjuge</dt><dd>{score.level === "verde" ? "Nada consta" : "Consulta pendente"}</dd></div>
               <div><dt>Inscrição estadual</dt><dd>{ie?.status ?? "—"}</dd></div>
-              <div><dt>Limite sugerido</dt><dd>{money(Math.round((ticket * (score.score / 50)) / 1000) * 1000 || 20_000)}</dd></div>
             </dl>
             <p className="muted">Com API aberta, o resultado entra direto na ficha e atualiza o score.</p>
           </div>

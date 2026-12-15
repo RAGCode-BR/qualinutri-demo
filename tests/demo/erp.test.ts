@@ -7,7 +7,7 @@ beforeEach(async () => { installMemoryStorage(); vi.resetModules(); (await impor
 test("desconto de duplicata é calculado título a título", async () => {
   const { discountTitle } = await import("../../src/demo/erp/finance");
   const bank = { id: "sicoob" as const, name: "Sicoob", balance: 0, monthlyRate: 1.8, feePerTitle: 4 };
-  const item = { quoteId: "q", quoteNumber: 1, customer: "C", number: 1, of: 1, dueDate: "2026-12-13", amount: 10_000, paidAt: null };
+  const item = { quoteId: "q", quoteNumber: 1, customer: "C", number: 1, of: 1, dueDate: "2026-12-13", amount: 10_000, paidAt: null, anticipated: false };
   const title = discountTitle(item, bank, "2026-11-13");
   expect(title.days).toBe(30);
   expect(title.interest).toBe(180);

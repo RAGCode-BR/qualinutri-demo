@@ -4,7 +4,7 @@ import { isoDateTime } from "../store/ids";
 import { buildCatalog } from "./catalog";
 import { buildPayables } from "./finance";
 import { buildCustomers, buildUsers } from "./people";
-import { buildQuotes } from "./quotes";
+import { buildQuotes, simulatedSaleIds } from "./quotes";
 import { mulberry32 } from "./random";
 import { buildOperations } from "./operations";
 import { buildChecklist } from "./checklist";
@@ -39,7 +39,9 @@ export function buildSeed(today: Date): DemoTables {
     seq: { quote: lastNumber, load: operations.lastLoadNumber },
   };
   tables.checklist = buildChecklist({ rng, today, tables });
-  tables.erp = buildErp({ rng, today, tables });
+  const simulatedSales = simulatedSaleIds(quotes);
+  tables.erp.simulatedSales = simulatedSales;
+  tables.erp = { ...buildErp({ rng, today, tables }), simulatedSales };
   tables.erp.cash = seedCash(today);
   return tables;
 }

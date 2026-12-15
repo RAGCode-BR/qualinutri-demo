@@ -1,6 +1,8 @@
 import { cleanWorkspaceEnabled } from "./mode";
 import { emptyWorkspace } from "./empty";
 import { buildSeed } from "../seed";
+import { simulatedSaleIds } from "../seed/quotes";
+import { emptyBanks } from "../erp/types";
 import type { DemoTables } from "./types";
 import { isoDate, today } from "./ids";
 import { seedCash } from "../erp/cash";
@@ -8,6 +10,8 @@ import { ensureChat } from "../chat/seed";
 import { SEED_VERSION, STORAGE_KEY } from "./format";
 
 export { SEED_VERSION, STORAGE_KEY } from "./format";
+
+const RETIRED_DISCOUNT_EXAMPLE = "Desconto de R$ 1,00 para arredondar o pedido #1131";
 
 type Stored = { cleaned?: boolean; version: number; seededOn: string; tables: DemoTables };
 
@@ -49,6 +53,11 @@ function load(): DemoTables | null {
     }
     if (parsed.version !== SEED_VERSION || !parsed.tables || !Array.isArray(parsed.tables.customers)) return null;
     parsed.tables.erp.cash ??= cleanWorkspaceEnabled ? emptyWorkspace().erp.cash! : seedCash(new Date((parsed.seededOn ?? isoDate(today())) + "T12:00:00"));
+    // Dados gravados antes destes campos: os fictícios seguem simulando pagamento; os reais, nunca.
+    parsed.tables.erp.simulatedSales ??= cleanWorkspaceEnabled || parsed.cleaned ? [] : simulatedSaleIds(parsed.tables.quotes);
+    // Exemplo retirado: desconto agora é liberado com senha na venda, não por esta fila.
+    if (!parsed.cleaned) parsed.tables.erp.approvals = parsed.tables.erp.approvals.filter((item) => item.title !== RETIRED_DISCOUNT_EXAMPLE);
+    if (cleanWorkspaceEnabled && !parsed.tables.erp.banks.length) parsed.tables.erp.banks = emptyBanks();
     return parsed.tables;
   } catch (error) {
     if (cleanWorkspaceEnabled) throw new Error("Limpeza interrompida para preservar seus dados. Não foi possível ler ou salvar a cópia de segurança.", { cause: error });

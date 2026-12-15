@@ -7,6 +7,8 @@ import { Panel } from "../../components/Panel";
 import { ScrollableTable } from "../../components/ScrollableTable";
 import { Select } from "../../components/Select";
 import { resetUserPassword } from "../../services/adminPasswordService";
+import { hasOwnReleasePassword, setReleasePassword } from "../../services/releasePasswordService";
+import { releasePasswordProblem, RELEASE_PASSWORD_MIN_LENGTH } from "../../domain/quotes/saleDiscount";
 import { createManagedUser, type CreateManagedUserInput } from "../../services/adminUserService";
 import { listProfiles, updateProfileAccess } from "../../services/profileService";
 import type { ProfileRole, UserProfile } from "../../types/auth";
@@ -63,6 +65,59 @@ function ResetPasswordDialog({ profile, onClose, onDone }: { profile: UserProfil
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * Senha que o administrador digita na venda para liberar desconto ou preço
+ * abaixo da tabela. É separada da senha de acesso: pode ser dita ao lado do
+ * vendedor sem expor o login.
+ */
+function ReleasePasswordPanel({ onDone }: { onDone: (message: string) => void }) {
+  const [hasPassword, setHasPassword] = useState<boolean | null>(null);
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    hasOwnReleasePassword().then((value) => { if (active) setHasPassword(value); }).catch(() => { if (active) setHasPassword(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    const problem = releasePasswordProblem(password) ?? (password !== confirmation ? "A confirmação não é igual à senha." : null);
+    if (problem) return setError(problem);
+    setSaving(true);
+    setError("");
+    try {
+      await setReleasePassword(password);
+      setPassword("");
+      setConfirmation("");
+      setHasPassword(true);
+      onDone("Senha de liberação gravada. Use-a na venda para liberar descontos.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível gravar a senha de liberação.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Panel title="Minha senha de liberação" description="Pedida na venda quando há desconto, pagamento antecipado ou preço abaixo da tabela. É diferente da senha de acesso.">
+      <form onSubmit={submit} noValidate>
+        <p className="field-hint release-password-state">{hasPassword === null ? "Consultando…" : hasPassword ? "Você já tem senha de liberação. Preencha abaixo para trocar." : "Você ainda não tem senha de liberação."}</p>
+        <div className="field"><label htmlFor="releaseNewPassword">{hasPassword ? "Nova senha de liberação" : "Senha de liberação"}</label><input id="releaseNewPassword" type="password" autoComplete="new-password" minLength={RELEASE_PASSWORD_MIN_LENGTH} maxLength={64} value={password} onChange={(event) => { setPassword(event.target.value); setError(""); }} /></div>
+        <div className="field"><label htmlFor="releaseConfirmPassword">Repita a senha</label><input id="releaseConfirmPassword" type="password" autoComplete="new-password" maxLength={64} value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setError(""); }} /></div>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <button type="submit" className="primary-button" disabled={saving}>{saving ? "Gravando…" : hasPassword ? "Trocar senha de liberação" : "Gravar senha de liberação"}</button>
+        </div>
+      </form>
+    </Panel>
   );
 }
 
@@ -154,7 +209,7 @@ export function ProfilesPage() {
     <>
       <Notice notice={notice} />
       <div className="page-columns is-form-first">
-        <div className="aside-panel">
+        <div className="aside-panel is-stack">
           <Panel title="Novo usuário" description="Informe uma senha temporária: o usuário troca por uma senha própria no primeiro acesso.">
             <form onSubmit={createUser}>
               <div className="field"><label htmlFor="newUserName">Nome</label><input id="newUserName" required maxLength={120} autoComplete="off" value={userForm.displayName} onChange={(event) => userField("displayName", event.target.value)} /></div>
@@ -173,6 +228,7 @@ export function ProfilesPage() {
               </div>
             </form>
           </Panel>
+          {currentProfile?.role === "administrador" && <ReleasePasswordPanel onDone={(text) => setNotice(success(text))} />}
         </div>
         <Panel title="Usuários e permissões" description="Altere o perfil ou a situação de um acesso e clique em Salvar na mesma linha." flush>
           {loadError ? (

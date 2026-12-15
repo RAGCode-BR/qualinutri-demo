@@ -6,6 +6,7 @@ import { Panel } from "../../components/Panel";
 import { ScrollableTable } from "../../components/ScrollableTable";
 import { Select } from "../../components/Select";
 import { deactivateCustomer, getCustomer, listCustomers, type Customer, type CustomerSummary } from "../../services/customerService";
+import { customerPendencies } from "../../domain/customers/pendencies";
 import { formatNumber } from "../../utils/formatters";
 import { CustomerFormDialog } from "./CustomerFormDialog";
 import { CustomerDetailDialog } from "./CustomerDetailDialog";
@@ -19,9 +20,9 @@ const digitsOf = (text: string | null) => (text ?? "").replace(/\D/g, "");
 
 /** Busca sem acento por nome, código, documento ou cidade; com 3+ dígitos, também por telefone e documento. */
 function matchesSearch(customer: CustomerSummary, term: string, digits: string) {
-  const texts = [customer.legal_name, customer.trade_name, customer.legacy_code, customer.document, customer.document_raw, customer.city];
+  const texts = [customer.legal_name, customer.trade_name, customer.code, customer.document, customer.document_raw, customer.city];
   if (texts.some((value) => value && normalize(value).includes(term))) return true;
-  return /^[\d\s()./+\-]+$/.test(term) && digits.length >= 3 && [customer.phone, customer.document, customer.document_raw].some((value) => digitsOf(value).includes(digits));
+  return /^[\d\s()./+\-]+$/.test(term) && digits.length >= 3 && [customer.phone, customer.whatsapp, customer.document, customer.document_raw].some((value) => digitsOf(value).includes(digits));
 }
 
 const pageSizeOptions = [15, 30, 50].map((size) => ({ value: String(size), label: String(size) }));
@@ -40,12 +41,15 @@ export function CustomersPage() {
   const [search, setSearch] = useState("");
   const [pageSize, setPageSize] = useState(15);
   const [page, setPage] = useState(1);
+  const [onlyIncomplete, setOnlyIncomplete] = useState(false);
+  const [showInactive, setShowInactive] = useState(false);
+  const pendencies = useMemo(() => new Map(customers.map((customer) => [customer.id, customerPendencies(customer)])), [customers]);
+  const incompleteCount = customers.filter((customer) => pendencies.get(customer.id)?.length).length;
   const visibleCustomers = useMemo(() => {
     const term = normalize(search.trim());
-    if (!term) return customers;
     const digits = digitsOf(term);
-    return customers.filter((customer) => matchesSearch(customer, term, digits));
-  }, [customers, search]);
+    return customers.filter((customer) => (!onlyIncomplete || pendencies.get(customer.id)?.length) && (!term || matchesSearch(customer, term, digits)));
+  }, [customers, search, onlyIncomplete, pendencies]);
   const pageCount = Math.max(1, Math.ceil(visibleCustomers.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const firstIndex = (currentPage - 1) * pageSize;
@@ -53,7 +57,7 @@ export function CustomersPage() {
 
   async function reload() {
     try {
-      setCustomers(await listCustomers());
+      setCustomers(await listCustomers(showInactive));
     } catch {
       setNotice(failure("Não foi possível carregar os clientes."));
     } finally {
@@ -61,7 +65,7 @@ export function CustomersPage() {
     }
   }
 
-  useEffect(() => { void reload(); }, []);
+  useEffect(() => { void reload(); }, [showInactive]);
 
   /** A lista traz só o resumo; a ficha e a edição buscam o cadastro completo. */
   async function openFull(customer: CustomerSummary, then: (full: Customer) => void) {
@@ -109,8 +113,8 @@ export function CustomersPage() {
       flush
     >
       {loading ? <p className="panel-loading">Carregando clientes…</p> : customers.length === 0 ? (
-        <EmptyState title="Nenhum cliente cadastrado.">Clique em “Novo cliente” para cadastrar o primeiro.</EmptyState>
-      ) : <><div className="customer-search field"><label htmlFor="customerSearch">Buscar por nome, código, documento, telefone ou cidade</label><input id="customerSearch" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar cliente" /></div>{visibleCustomers.length === 0 ? <p className="panel-loading">Nenhum cliente encontrado para esta busca.</p> : <><ScrollableTable><table className="data-table customers-table stack-table">
+        <EmptyState title="Nenhum cliente ativo.">Clique em “Novo cliente” para cadastrar.{!showInactive && <> <button type="button" className="link-button" onClick={() => setShowInactive(true)}>Ver inativos</button></>}</EmptyState>
+      ) : <><div className="customer-search field"><label htmlFor="customerSearch">Buscar por nome, código, documento, telefone ou cidade</label><input id="customerSearch" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar cliente" /><label className="customer-incomplete-filter"><input type="checkbox" checked={onlyIncomplete} onChange={(event) => { setOnlyIncomplete(event.target.checked); setPage(1); }} />Só cadastros incompletos ({formatNumber(incompleteCount)})</label><label className="customer-incomplete-filter"><input type="checkbox" checked={showInactive} onChange={(event) => { setShowInactive(event.target.checked); setPage(1); }} />Mostrar inativos</label></div>{visibleCustomers.length === 0 ? <p className="panel-loading">{onlyIncomplete && !search.trim() ? "Nenhum cadastro incompleto." : "Nenhum cliente encontrado para esta busca."}</p> : <><ScrollableTable><table className="data-table customers-table stack-table">
         <thead><tr>
           <th scope="col">Cliente</th>
           <th scope="col">CPF ou CNPJ</th>
@@ -119,17 +123,17 @@ export function CustomersPage() {
           <th scope="col"><span className="sr-only">Ações</span></th>
         </tr></thead>
         <tbody>{pageCustomers.map((customer) => <tr key={customer.id}>
-          <td className="cell-primary"><span className="strong">{customer.legal_name}</span>{customer.trade_name && <span className="cell-sub">{customer.trade_name}</span>}{customer.legacy_code && <span className="cell-sub">Código {customer.legacy_code}</span>}</td>
+          <td className="cell-primary"><span className="strong">{customer.legal_name}</span>{!customer.active && <span className="status-badge is-cancelled customer-inactive">Inativo</span>}{customer.trade_name && <span className="cell-sub">{customer.trade_name}</span>}{customer.code && <span className="cell-sub">Código {customer.code}</span>}{!!pendencies.get(customer.id)?.length && <span className="cell-sub invalid-document">Cadastro incompleto · falta {pendencies.get(customer.id)!.join(", ")}</span>}</td>
           <td className="nowrap-cell" data-label="CPF ou CNPJ">{customer.document
             || (customer.document_raw
               ? <span className="cell-value"><span>{customer.document_raw}</span><span className="cell-sub invalid-document">Documento inválido</span></span>
               : <span className="muted-cell">—</span>)}</td>
-          <td className="nowrap-cell" data-label="Telefone/celular">{customer.phone || <span className="muted-cell">—</span>}</td>
+          <td className="nowrap-cell" data-label="Telefone/celular">{customer.phone || customer.whatsapp || <span className="muted-cell">—</span>}</td>
           <td data-label="E-mail">{customer.email || <span className="muted-cell">—</span>}</td>
           <td className="action-cell">
             <button type="button" className="row-button is-primary" disabled={openingId !== null} onClick={() => void openFull(customer, setDetail)}>{openingId === customer.id ? "Abrindo…" : "Ficha"}<span className="sr-only"> de {customer.legal_name}</span></button>
             <button type="button" className="row-button" disabled={openingId !== null} onClick={() => void openFull(customer, setFormTarget)}>Editar<span className="sr-only"> {customer.legal_name}</span></button>
-            <button type="button" className="row-button is-danger" onClick={() => { setDeactivateError(""); setDeactivating(customer); }}>Desativar<span className="sr-only"> {customer.legal_name}</span></button>
+            {customer.active && <button type="button" className="row-button is-danger" onClick={() => { setDeactivateError(""); setDeactivating(customer); }}>Desativar<span className="sr-only"> {customer.legal_name}</span></button>}
           </td>
         </tr>)}</tbody>
       </table></ScrollableTable><div className="customer-pagination">

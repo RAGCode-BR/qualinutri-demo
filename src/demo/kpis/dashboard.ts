@@ -1,6 +1,7 @@
+import { saleSeller } from "../../domain/quotes/saleSeller";
 import type { DemoTables, Row } from "../store/types";
 import { addDays, isoDate } from "../store/ids";
-import { openPayables, receivables, titleRef } from "./finance";
+import { isLate, openPayables, receivables, titleRef } from "./finance";
 import type { TabId } from "../../layouts/AppSidebar";
 
 export type Period = { from: string; to: string };
@@ -71,7 +72,7 @@ function sellerName(tables: DemoTables, id: string | null) {
 }
 
 function quoteRow(tables: DemoTables, quote: Row<"quotes">, date: string | null) {
-  return { id: quote.id, number: `#${quote.quote_number}`, customer: quote.customer_name_snapshot ?? "Sem cliente", seller: sellerName(tables, quote.created_by), date: localKey(date), total: quote.product_subtotal, grand: quote.grand_total };
+  return { id: quote.id, number: `#${quote.quote_number}`, customer: quote.customer_name_snapshot ?? "Sem cliente", seller: sellerName(tables, saleSeller(quote)), date: localKey(date), total: quote.product_subtotal, grand: quote.grand_total };
 }
 
 function approvedIn(tables: DemoTables, period: Period) {
@@ -138,7 +139,7 @@ export function dashboardKpis(tables: DemoTables, period: Period, today: Date): 
   const toReceive = installments.filter((item) => !item.paidAt && item.dueDate >= todayKey);
   const payables = openPayables(tables);
   const toPay = payables.filter((item) => item.dueDate >= todayKey);
-  const lateReceivables = installments.filter((item) => !item.paidAt && item.dueDate < todayKey);
+  const lateReceivables = installments.filter((item) => isLate(item, todayKey));
   const latePayables = payables.filter((item) => item.dueDate < todayKey);
 
   const newCustomers = tables.customers.filter((customer) => within(customer.created_at, period));

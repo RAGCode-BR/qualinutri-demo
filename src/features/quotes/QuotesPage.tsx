@@ -16,6 +16,10 @@ import { formatCurrency } from "../../utils/formatters";
 import { shippingState } from "../loads/loadModel";
 import { canAccessTab } from "../../layouts/AppSidebar";
 import { QuotePrint } from "./QuotePrint";
+import { ReleasePasswordDialog } from "./ReleasePasswordDialog";
+import { quoteCredit } from "../../demo/services/customerCreditService";
+import { db } from "../../demo/store/db";
+import { releaseCreditWithPassword } from "../../services/releasePasswordService";
 import { quoteStatusLabels } from "./quoteStatus";
 
 /** Próximo passo do andamento a partir da situação atual. */
@@ -53,6 +57,8 @@ export function QuotesPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<NoticeState>(null);
   const [confirming, setConfirming] = useState<Confirming>(null);
+  /** Venda bloqueada pelo crédito, esperando a senha de um administrador para ser confirmada. */
+  const [releasing, setReleasing] = useState<{ quote: SavedQuoteSummary; customerId: string; blocks: string[] } | null>(null);
   const [printing, setPrinting] = useState<{ detail: SavedQuoteDetail; sellerName: string | null; nonce: number } | null>(null);
   const [preparingPdfId, setPreparingPdfId] = useState<string | null>(null);
   const [numberSearch, setNumberSearch] = useState("");
@@ -157,6 +163,13 @@ export function QuotesPage() {
   async function confirmAction() {
     if (!confirming) return;
     const { kind, quote } = confirming;
+    // Crédito bloqueia a venda: quem não é administrador pede a senha de liberação.
+    const credit = kind === "approve" && !isAdmin ? quoteCredit(db.read(), quote.id) : null;
+    if (credit && credit.blocks.length > 0 && !credit.released) {
+      setConfirming(null);
+      setReleasing({ quote, customerId: credit.customerId, blocks: credit.blocks });
+      return;
+    }
     if (kind === "approve") await advanceQuoteStatus(quote.id, "approved");
     else await cancelQuote(quote.id);
     setConfirming(null);
@@ -189,7 +202,7 @@ export function QuotesPage() {
           options={[
             { value: "all", label: "Todos os clientes" },
             { value: "none", label: "Sem cliente vinculado" },
-            ...customers.map((customer) => ({ value: customer.id, label: `${customer.legal_name}${customer.legacy_code ? ` · ${customer.legacy_code}` : ""}${customer.active ? "" : " (inativo)"}` })),
+            ...customers.map((customer) => ({ value: customer.id, label: `${customer.legal_name}${customer.code ? ` · ${customer.code}` : ""}${customer.active ? "" : " (inativo)"}` })),
           ]}
         />
       </div>
@@ -255,6 +268,25 @@ export function QuotesPage() {
         cancelLabel="Voltar"
         onConfirm={confirmAction}
         onClose={() => setConfirming(null)}
+      />
+    )}
+    {releasing && (
+      <ReleasePasswordDialog
+        title="Liberar venda bloqueada"
+        reasons={releasing.blocks}
+        summary={<>Venda #{releasing.quote.quote_number}: <strong>{formatCurrency(Number(releasing.quote.grand_total))}</strong>. A liberação vale para esta venda só.</>}
+        submitLabel="Liberar e confirmar"
+        onClose={() => setReleasing(null)}
+        onSubmit={async (adminId, password) => {
+          const { quote, customerId } = releasing;
+          await releaseCreditWithPassword({ customerId, adminId, password });
+          setReleasing(null);
+          // A liberação já vale: se a confirmação falhar por outro motivo (estoque), o aviso fica na página.
+          await run(async () => {
+            await advanceQuoteStatus(quote.id, "approved");
+            return `Venda #${quote.quote_number} liberada e confirmada.`;
+          });
+        }}
       />
     )}
     {confirming?.kind === "cancel" && (

@@ -4,6 +4,7 @@ import { useAuth } from "../../app/AuthProvider";
 import { useNavigate } from "../../app/NavigationContext";
 import { useQuoteEditing } from "../../app/QuoteEditingContext";
 import { canAccessTab } from "../../layouts/AppSidebar";
+import { can } from "../../domain/access/permissions";
 import { useDemoTables } from "../../demo/app/useDemoTables";
 import { viewerName } from "../../demo/app/session";
 import { loadEvidence, placeholderSvg } from "../../demo/checklist/evidence";
@@ -300,7 +301,7 @@ function ChatContext({ thread }: { thread: ChatThread }) {
 
   return (
     <aside className="chat-context" aria-label="Detalhes da conversa">
-      {customer && (() => {
+      {customer && can(profile, "customers.view") && (() => {
         const score = customerScore(tables, customer.id, now);
         const quotes = tables.quotes.filter((quote) => quote.customer_id === customer.id);
         const approved = quotes.filter((quote) => quote.status === "approved");
@@ -312,10 +313,12 @@ function ChatContext({ thread }: { thread: ChatThread }) {
             <p className="drawer-kicker">Cliente</p>
             <h3>{customer.trade_name || customer.legal_name}</h3>
             <p className="muted">{customer.trade_name && customer.trade_name !== customer.legal_name && <>{customer.legal_name}<br /></>}{customer.document ?? "—"} · {customer.phone ?? "sem telefone"}<br />{[address.city, address.state].filter(Boolean).join("/")}</p>
-            <div className={`chat-score is-${score.level}`}><span>Score</span><strong>{score.score}</strong><small>{score.level === "vermelho" ? `${score.maxLate} dias de atraso` : score.level === "amarelo" ? "atenção" : "em dia"}</small></div>
+            {can(profile, "customers.credit") && <div className={`chat-score is-${score.level}`}><span>Score</span><strong>{score.score}</strong><small>{score.level === "vermelho" ? `${score.maxLate} dias de atraso` : score.level === "amarelo" ? "atenção" : "em dia"}</small></div>}
             <dl className="chat-facts">
-              <div><dt>Em aberto</dt><dd>{money(score.openAmount)}</dd></div>
-              <div><dt>Em atraso</dt><dd className={score.lateAmount > 0 ? "is-bad" : undefined}>{money(score.lateAmount)}</dd></div>
+              {can(profile, "customers.credit") && <>
+                <div><dt>Em aberto</dt><dd>{money(score.openAmount)}</dd></div>
+                <div><dt>Em atraso</dt><dd className={score.lateAmount > 0 ? "is-bad" : undefined}>{money(score.lateAmount)}</dd></div>
+              </>}
               <div><dt>Pedidos aprovados</dt><dd>{approved.length}</dd></div>
               <div><dt>Total comprado</dt><dd>{money(total)}</dd></div>
               {lastQuote && <div><dt>Última venda</dt><dd>#{lastQuote.quote_number}</dd></div>}

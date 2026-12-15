@@ -1,3 +1,4 @@
+import { customerIe } from "../../demo/erp/ie";
 import { useState } from "react";
 import { FileCheck2, FileWarning, Printer, Search, ShieldAlert, ShieldCheck, Truck } from "lucide-react";
 import { useDemoTables } from "../../demo/app/useDemoTables";
@@ -29,7 +30,7 @@ function Nfe({ toInvoice }: { toInvoice: ReturnType<typeof useDemoTables>["quote
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ quoteId: string; message: string } | null>(null);
   const [danfe, setDanfe] = useState<Invoice | null>(null);
-  const ieOf = (customerId: string | null) => tables.erp.ie.find((item) => item.customerId === customerId);
+  const ieOf = (customerId: string | null) => customerIe(tables, customerId);
   const authorized = tables.erp.invoices.filter((item) => item.status === "autorizada");
   const irregular = tables.erp.ie.filter((item) => item.status !== "ativa");
 
@@ -60,7 +61,7 @@ function Nfe({ toInvoice }: { toInvoice: ReturnType<typeof useDemoTables>["quote
         <ul className="erp-list is-actions">
           {toInvoice.map((quote) => {
             const ie = ieOf(quote.customer_id);
-            const ok = !ie || ie.status === "ativa";
+            const ok = !ie || ie.status === "ativa" || ie.status === "não consultada";
             return (
               <li key={quote.id} className={ok ? undefined : "is-blocked"}>
                 <span className="erp-list-icon">{ok ? <FileCheck2 size={16} aria-hidden="true" /> : <ShieldAlert size={16} aria-hidden="true" />}</span>
