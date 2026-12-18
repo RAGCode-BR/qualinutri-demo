@@ -5,7 +5,7 @@ import { findMunicipality, loadMunicipalities } from "../../src/domain/address/m
 import { installMemoryStorage } from "../demo/memoryStorage";
 
 const juara = { ...emptyAddress, street: "Estrada Modelo, km 12", number: "SN", district: "Zona rural", state: "MT", city: "Juara", city_code: "5105101", postal_code: "78575-000" };
-const delivery = (change: Partial<DeliveryAddress>): DeliveryAddress => ({ ...juara, id: "a", name: "", state_registration: "", is_default: false, ...change });
+const delivery = (change: Partial<DeliveryAddress>): DeliveryAddress => ({ ...juara, id: "a", name: "", state_registration: "", invoice_name: "", is_default: false, ...change });
 const base: CustomerAddresses = { main: juara, billingSameAsMain: true, billing: emptyAddress, deliveries: [] };
 
 beforeEach(() => { installMemoryStorage(); vi.resetModules(); });

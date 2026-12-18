@@ -17,6 +17,7 @@ import { sourceField } from "./customerSourceFields";
 import { can } from "../../domain/access/permissions";
 import { cityLine, mapUrl, streetLine, toAddresses, type CustomerAddress } from "../../domain/customers/addresses";
 import { IeSituationLine } from "./IeSituation";
+import { suggestedInvoiceName } from "../../domain/customers/invoiceName";
 import { CUSTOMER_KINDS, IE_INDICATORS, optionLabel, PERSON_TYPES, readContacts } from "../../domain/customers/identification";
 import { activeReminder } from "../../domain/customers/observations";
 import { customerPendencies } from "../../domain/customers/pendencies";
@@ -108,6 +109,7 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
     ["Tipo", optionLabel(CUSTOMER_KINDS, customer.kind)],
     ["Tipo de pessoa", optionLabel(PERSON_TYPES, customer.person_type)],
     ["Nome fantasia", customer.trade_name],
+    ["Nome que sai na nota", customer.invoice_name],
     ["CPF/CNPJ", customer.document ?? sourceField(source, "document_raw")],
     ["Indicador da inscrição estadual", optionLabel(IE_INDICATORS, customer.ie_indicator)],
     ["Inscrição estadual", customer.state_registration],
@@ -236,7 +238,7 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
       </section>}
       {addresses.deliveries.map((item, index) => <section key={item.id} className="detail-section" aria-labelledby={`detailDelivery-${index}`}>
         <h3 id={`detailDelivery-${index}`}>Entrega · {item.name || `endereço ${index + 1}`}{addresses.deliveries.length > 1 && item.is_default && " (padrão)"}</h3>
-        {factList(addressFacts(item, [["Inscrição estadual", item.state_registration]]))}
+        {factList(addressFacts(item, [["Inscrição estadual", item.state_registration], ["Nome que sai na nota", item.invoice_name || suggestedInvoiceName(customer.legal_name, item.name)]]))}
         {item.state_registration && <IeSituationLine customerId={customer.id} ie={item.state_registration} />}
         {mapLink(item)}
       </section>)}

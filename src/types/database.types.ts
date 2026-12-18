@@ -355,6 +355,7 @@ export type Database = {
           customer_references: Json
           delivery_addresses: Json
           delivery_region: string | null
+          invoice_name: string | null
           document: string | null
           email: string | null
           id: string
@@ -407,6 +408,7 @@ export type Database = {
           customer_references?: Json
           delivery_addresses?: Json
           delivery_region?: string | null
+          invoice_name?: string | null
           document?: string | null
           email?: string | null
           id?: string
@@ -459,6 +461,7 @@ export type Database = {
           customer_references?: Json
           delivery_addresses?: Json
           delivery_region?: string | null
+          invoice_name?: string | null
           document?: string | null
           email?: string | null
           id?: string

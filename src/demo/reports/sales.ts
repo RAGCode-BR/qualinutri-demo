@@ -1,9 +1,10 @@
+import { NO_REGION } from "../../domain/customers/region";
 import { saleSeller } from "../../domain/quotes/saleSeller";
 import type { DemoTables, Row as DbRow } from "../store/types";
 import { customerScore } from "../erp/finance";
 import { describePaymentTerm } from "../../domain/payment/paymentTerm";
 import {
-  customerCity, daysBetween, fd, toCustomer, toQuote, groupBy, inPeriod, localDay, previousOf, productGroup, round2, sellerName, series, sum, topWithOthers,
+  customerCity, customerRegion, daysBetween, fd, toCustomer, toQuote, groupBy, inPeriod, localDay, previousOf, productGroup, round2, sellerName, series, sum, topWithOthers,
   type ReportDef, type ReportFilters, type Row, type Table,
 } from "./core";
 
@@ -19,6 +20,7 @@ export type SaleLine = {
   sellerId: string | null;
   seller: string;
   city: string;
+  region: string;
   group: string;
   product: string;
   bags: number;
@@ -31,6 +33,7 @@ function quoteMatches(tables: DemoTables, quote: Quote, filters: ReportFilters) 
   if (filters.seller && saleSeller(quote) !== filters.seller) return false;
   if (filters.customer && quote.customer_id !== filters.customer) return false;
   if (filters.city && customerCity(tables, quote.customer_id) !== filters.city) return false;
+  if (filters.region && customerRegion(tables, quote.customer_id) !== filters.region) return false;
   return true;
 }
 
@@ -48,7 +51,7 @@ export function saleLines(tables: DemoTables, filters: ReportFilters): SaleLine[
         quote, item, day: localDay(quote.approved_at),
         customerId: quote.customer_id, customer: quote.customer_name_snapshot ?? "Sem cliente",
         sellerId: saleSeller(quote), seller: sellerName(tables, saleSeller(quote)),
-        city: customerCity(tables, quote.customer_id), group, product: item.product_name_snapshot,
+        city: customerCity(tables, quote.customer_id), region: customerRegion(tables, quote.customer_id), group, product: item.product_name_snapshot,
         bags: item.quantity, kg: item.quantity * Number(item.weight_kg_snapshot), revenue: Number(item.product_subtotal),
         discount: Number(item.economy_per_unit) * item.quantity,
       });
@@ -60,7 +63,7 @@ export function saleLines(tables: DemoTables, filters: ReportFilters): SaleLine[
 const quoteRow = (line: SaleLine, lines: SaleLine[]): Row => {
   const mine = lines.filter((other) => other.quote.id === line.quote.id);
   return {
-    numero: `#${line.quote.quote_number}`, data: line.day, cliente: line.customer, vendedor: line.seller, cidade: line.city,
+    numero: `#${line.quote.quote_number}`, data: line.day, cliente: line.customer, vendedor: line.seller, cidade: line.city, regiao: line.region,
     sacas: sum(mine, (item) => item.bags), toneladas: round2(sum(mine, (item) => item.kg) / 1000), valor: round2(sum(mine, (item) => item.revenue)),
     _drill: toQuote(line.quote.id),
   };
@@ -76,7 +79,7 @@ function ordersTable(title: string, lines: SaleLine[]): Table {
   }
   return {
     title,
-    columns: [{ key: "numero", label: "Pedido" }, { key: "data", label: "Aprovado em", format: "date" }, { key: "cliente", label: "Cliente" }, { key: "vendedor", label: "Vendedor" }, { key: "cidade", label: "Cidade" }, { key: "sacas", label: "Sacas", format: "number" }, { key: "toneladas", label: "Toneladas", format: "tons" }, { key: "valor", label: "Valor", format: "currency" }],
+    columns: [{ key: "numero", label: "Pedido" }, { key: "data", label: "Aprovado em", format: "date" }, { key: "cliente", label: "Cliente" }, { key: "vendedor", label: "Vendedor" }, { key: "cidade", label: "Cidade" }, { key: "regiao", label: "Região" }, { key: "sacas", label: "Sacas", format: "number" }, { key: "toneladas", label: "Toneladas", format: "tons" }, { key: "valor", label: "Valor", format: "currency" }],
     rows,
     // Totais pela soma exata das linhas vendidas (igual ao KPI), não pela soma dos valores já arredondados.
     total: { numero: `${rows.length} pedidos`, sacas: sum(lines, (line) => line.bags), toneladas: round2(sum(lines, (line) => line.kg) / 1000), valor: round2(sum(lines, (line) => line.revenue)) },
@@ -90,7 +93,7 @@ const salesPeriod: ReportDef = {
   area: "vendas",
   title: "Vendas por período",
   description: "Faturamento, pedidos, toneladas e ticket médio no período, com a evolução no tempo.",
-  filters: ["seller", "customer", "group", "product", "city"],
+  filters: ["seller", "customer", "group", "product", "city", "region"],
   run(tables, filters) {
     const lines = saleLines(tables, filters);
     const before = saleLines(tables, previousOf(filters));
@@ -120,7 +123,7 @@ const salesProduct: ReportDef = {
   area: "vendas",
   title: "Vendas por produto",
   description: "Ranking de produtos: sacas, toneladas, faturamento, preço médio e participação.",
-  filters: ["seller", "customer", "group", "city"],
+  filters: ["seller", "customer", "group", "city", "region"],
   run(tables, filters) {
     const lines = saleLines(tables, filters);
     const total = sum(lines, (line) => line.revenue);
@@ -157,7 +160,7 @@ const salesCustomerAbc: ReportDef = {
   area: "clientes",
   title: "Curva ABC de clientes",
   description: "Quem mais compra: faturamento por cliente, participação acumulada e classe A, B ou C.",
-  filters: ["seller", "group", "product", "city"],
+  filters: ["seller", "group", "product", "city", "region"],
   run(tables, filters) {
     const lines = saleLines(tables, filters);
     const total = sum(lines, (line) => line.revenue);
@@ -167,7 +170,7 @@ const salesCustomerAbc: ReportDef = {
       .map(({ list, revenue }) => {
         accumulated += revenue;
         const share = total ? (accumulated / total) * 100 : 0;
-        return { cliente: list[0].customer, cidade: list[0].city, pedidos: orderCount(list), toneladas: round2(sum(list, (line) => line.kg) / 1000), faturamento: round2(revenue), participacao: total ? round2((revenue / total) * 100) : 0, acumulado: round2(share), classe: share <= 80 ? "A" : share <= 95 ? "B" : "C", _drill: list[0].customerId ? toCustomer(list[0].customerId) : null };
+        return { cliente: list[0].customer, cidade: list[0].city, regiao: list[0].region, pedidos: orderCount(list), toneladas: round2(sum(list, (line) => line.kg) / 1000), faturamento: round2(revenue), participacao: total ? round2((revenue / total) * 100) : 0, acumulado: round2(share), classe: share <= 80 ? "A" : share <= 95 ? "B" : "C", _drill: list[0].customerId ? toCustomer(list[0].customerId) : null };
       });
     const byClass = (cls: string) => rows.filter((row) => row.classe === cls);
     return {
@@ -184,7 +187,7 @@ const salesCustomerAbc: ReportDef = {
       ],
       table: {
         title: "Clientes",
-        columns: [{ key: "cliente", label: "Cliente" }, { key: "cidade", label: "Cidade" }, { key: "pedidos", label: "Pedidos", format: "number" }, { key: "toneladas", label: "Toneladas", format: "tons" }, { key: "faturamento", label: "Faturamento", format: "currency" }, { key: "participacao", label: "%", format: "percent" }, { key: "acumulado", label: "% acumulado", format: "percent" }, { key: "classe", label: "Classe" }],
+        columns: [{ key: "cliente", label: "Cliente" }, { key: "cidade", label: "Cidade" }, { key: "regiao", label: "Região" }, { key: "pedidos", label: "Pedidos", format: "number" }, { key: "toneladas", label: "Toneladas", format: "tons" }, { key: "faturamento", label: "Faturamento", format: "currency" }, { key: "participacao", label: "%", format: "percent" }, { key: "acumulado", label: "% acumulado", format: "percent" }, { key: "classe", label: "Classe" }],
         rows,
         total: { cliente: `${rows.length} clientes`, faturamento: round2(total) },
       },
@@ -197,7 +200,7 @@ const salesSeller: ReportDef = {
   area: "vendas",
   title: "Desempenho por vendedor",
   description: "Vendas criadas, aprovados, conversão, faturamento, ticket e descontos de cada vendedor.",
-  filters: ["customer", "group", "product", "city"],
+  filters: ["customer", "group", "product", "city", "region"],
   run(tables, filters) {
     const lines = saleLines(tables, filters);
     const created = tables.quotes.filter((quote) => inPeriod(quote.created_at, filters) && quoteMatches(tables, quote, { ...filters, seller: "" }));
@@ -233,34 +236,40 @@ const salesSeller: ReportDef = {
 const salesRegion: ReportDef = {
   id: "vendas-regiao",
   area: "vendas",
-  title: "Vendas por cidade e região",
-  description: "Onde a Qualinutri vende: cidades, clientes, toneladas, faturamento e frete.",
-  filters: ["seller", "group", "product"],
+  title: "Vendas por região e cidade",
+  description: "Onde a Qualinutri vende: regiões de entrega do cadastro, cidades, clientes, toneladas, faturamento e frete.",
+  filters: ["seller", "group", "product", "region"],
   run(tables, filters) {
     const lines = saleLines(tables, filters);
-    const rows: Row[] = [...groupBy(lines, (line) => line.city)].map(([city, list]) => {
+    const summarize = (list: SaleLine[]) => {
       const quotes = [...new Map(list.map((line) => [line.quote.id, line.quote])).values()];
-      return { cidade: city, clientes: new Set(list.map((line) => line.customer)).size, pedidos: quotes.length, toneladas: round2(sum(list, (line) => line.kg) / 1000), faturamento: round2(sum(list, (line) => line.revenue)), frete: round2(sum(quotes, (quote) => Number(quote.freight_total))), _drill: fd("city", city) };
-    }).sort((a, b) => Number(b.faturamento) - Number(a.faturamento));
+      return { clientes: new Set(list.map((line) => line.customerId ?? line.customer)).size, pedidos: quotes.length, toneladas: round2(sum(list, (line) => line.kg) / 1000), faturamento: round2(sum(list, (line) => line.revenue)), frete: round2(sum(quotes, (quote) => Number(quote.freight_total))) };
+    };
+    const rows: Row[] = [...groupBy(lines, (line) => line.region)].map(([region, list]) => ({ regiao: region, cidades: new Set(list.map((line) => line.city)).size, ...summarize(list), _drill: fd("region", region) }))
+      .sort((a, b) => Number(b.faturamento) - Number(a.faturamento));
+    const cities: Row[] = [...groupBy(lines, (line) => line.city)].map(([city, list]) => ({ cidade: city, ...summarize(list), _drill: fd("city", city) }))
+      .sort((a, b) => Number(b.faturamento) - Number(a.faturamento));
     const quotes = [...new Map(lines.map((line) => [line.quote.id, line.quote])).values()];
-    const zones = groupBy(quotes, (quote) => quote.freight_table_name_snapshot ? `Frete ${quote.freight_table_name_snapshot}` : "Sem frete (FOB)");
+    const unassigned = rows.find((row) => row.regiao === NO_REGION);
     return {
       kpis: [
-        { id: "cities", label: "Cidades atendidas", value: rows.length, format: "number" },
-        { id: "top", label: "Maior praça", value: Number(rows[0]?.faturamento ?? 0), format: "currency", text: String(rows[0]?.cidade ?? "—") },
+        { id: "regions", label: "Regiões atendidas", value: rows.filter((row) => row.regiao !== NO_REGION).length, format: "number" },
+        { id: "top", label: "Maior região", value: Number(rows[0]?.faturamento ?? 0), format: "currency", text: String(rows[0]?.regiao ?? "—") },
+        { id: "cities", label: "Cidades atendidas", value: cities.length, format: "number" },
         { id: "freight", label: "Frete cobrado", value: round2(sum(quotes, (quote) => Number(quote.freight_total))), format: "currency" },
         { id: "tons", label: "Toneladas", value: round2(sum(lines, (line) => line.kg) / 1000), format: "tons" },
       ],
       charts: [
-        { kind: "bar", id: "city", title: "Faturamento por cidade", format: "currency", horizontal: true, items: rows.slice(0, 12).map((row) => ({ label: String(row.cidade), value: Number(row.faturamento), drill: row._drill ?? null })) },
-        { kind: "donut", id: "zone", title: "Pedidos por tabela de frete", format: "number", items: [...zones].map(([label, list]) => ({ label, value: list.length })) },
-        { kind: "bar", id: "tons", title: "Toneladas por cidade", format: "tons", items: [...rows].sort((a, b) => Number(b.toneladas) - Number(a.toneladas)).slice(0, 10).map((row) => ({ label: String(row.cidade), value: Number(row.toneladas), drill: row._drill ?? null })) },
+        { kind: "bar", id: "region", title: "Faturamento por região", format: "currency", horizontal: true, items: rows.slice(0, 12).map((row) => ({ label: String(row.regiao), value: Number(row.faturamento), drill: row._drill ?? null })) },
+        { kind: "bar", id: "tons", title: "Toneladas por região", format: "tons", items: [...rows].sort((a, b) => Number(b.toneladas) - Number(a.toneladas)).slice(0, 10).map((row) => ({ label: String(row.regiao), value: Number(row.toneladas), drill: row._drill ?? null })) },
+        { kind: "bar", id: "city", title: "Faturamento por cidade", format: "currency", horizontal: true, items: cities.slice(0, 12).map((row) => ({ label: String(row.cidade), value: Number(row.faturamento), drill: row._drill ?? null })) },
       ],
       table: {
-        title: "Cidades",
-        columns: [{ key: "cidade", label: "Cidade" }, { key: "clientes", label: "Clientes", format: "number" }, { key: "pedidos", label: "Pedidos", format: "number" }, { key: "toneladas", label: "Toneladas", format: "tons" }, { key: "faturamento", label: "Faturamento", format: "currency" }, { key: "frete", label: "Frete", format: "currency" }],
+        title: "Regiões",
+        columns: [{ key: "regiao", label: "Região" }, { key: "cidades", label: "Cidades", format: "number" }, { key: "clientes", label: "Clientes", format: "number" }, { key: "pedidos", label: "Pedidos", format: "number" }, { key: "toneladas", label: "Toneladas", format: "tons" }, { key: "faturamento", label: "Faturamento", format: "currency" }, { key: "frete", label: "Frete", format: "currency" }],
         rows,
       },
+      notes: unassigned ? [`${unassigned.clientes} ${unassigned.clientes === 1 ? "cliente vendeu sem região" : "clientes venderam sem região"} no cadastro: preencha a "Região de entrega" na ficha para separá-los.`] : undefined,
     };
   },
 };
@@ -272,7 +281,7 @@ const quoteFunnel: ReportDef = {
   area: "vendas",
   title: "Funil de vendas",
   description: "Do rascunho ao aprovado: quantos vendas em cada etapa, conversão e tempo até fechar.",
-  filters: ["seller", "customer", "city", "status"],
+  filters: ["seller", "customer", "city", "region", "status"],
   run(tables, filters) {
     const quotes = tables.quotes.filter((quote) => inPeriod(quote.created_at, filters) && quoteMatches(tables, quote, filters) && (!filters.status || quote.status === filters.status));
     const approved = quotes.filter((quote) => quote.status === "approved");
@@ -345,7 +354,7 @@ const paymentTerms: ReportDef = {
   area: "vendas",
   title: "Condições de pagamento",
   description: "Como os clientes pagam: à vista, prazos e parcelamentos, com valores e quantidade de pedidos.",
-  filters: ["seller", "customer", "city"],
+  filters: ["seller", "customer", "city", "region"],
   run(tables, filters) {
     const lines = saleLines(tables, filters);
     const quotes = [...new Map(lines.map((line) => [line.quote.id, line])).values()];
@@ -381,10 +390,10 @@ const customerPortfolio: ReportDef = {
   area: "clientes",
   title: "Carteira de clientes e crédito",
   description: "Clientes ativos, novos, score de crédito (verde, amarelo, vermelho), em aberto e em atraso.",
-  filters: ["city", "status"],
+  filters: ["city", "region", "status"],
   run(tables, filters, today) {
     const level = { verde: "Em dia", amarelo: "Atenção", vermelho: "Em atraso (5+ dias)" } as const;
-    const customers = tables.customers.filter((customer) => (!filters.city || customerCity(tables, customer.id) === filters.city));
+    const customers = tables.customers.filter((customer) => (!filters.city || customerCity(tables, customer.id) === filters.city) && (!filters.region || customerRegion(tables, customer.id) === filters.region));
     const scored = customers.filter((customer) => customer.active).map((customer) => ({ customer, score: customerScore(tables, customer.id, today) })).filter((row) => !filters.status || row.score.level === filters.status);
     const created = customers.filter((customer) => inPeriod(customer.created_at, filters));
     return {
@@ -398,12 +407,13 @@ const customerPortfolio: ReportDef = {
       charts: [
         { kind: "donut", id: "levels", title: "Clientes por score", format: "number", items: (Object.keys(level) as (keyof typeof level)[]).map((key) => ({ label: level[key], value: scored.filter((row) => row.score.level === key).length, drill: fd("status", key) })) },
         { kind: "bar", id: "late", title: "Maiores atrasos (R$)", format: "currency", horizontal: true, items: scored.filter((row) => row.score.lateAmount > 0).sort((a, b) => b.score.lateAmount - a.score.lateAmount).slice(0, 10).map((row) => ({ label: row.customer.trade_name || row.customer.legal_name, value: round2(row.score.lateAmount), drill: toCustomer(row.customer.id) })) },
+        { kind: "bar", id: "regions", title: "Clientes por região", format: "number", items: [...groupBy(customers, (customer) => customerRegion(tables, customer.id))].map(([label, list]) => ({ label, value: list.length, drill: fd("region", label) })).sort((a, b) => b.value - a.value).slice(0, 10) },
         { kind: "bar", id: "cities", title: "Clientes por cidade", format: "number", items: [...groupBy(customers, (customer) => customerCity(tables, customer.id))].map(([label, list]) => ({ label, value: list.length, drill: fd("city", label) })).sort((a, b) => b.value - a.value).slice(0, 10) },
       ],
       table: {
         title: "Clientes",
-        columns: [{ key: "cliente", label: "Cliente" }, { key: "documento", label: "CPF/CNPJ" }, { key: "cidade", label: "Cidade" }, { key: "score", label: "Score", format: "number" }, { key: "nivel", label: "Situação" }, { key: "aberto", label: "Em aberto", format: "currency" }, { key: "atraso", label: "Em atraso", format: "currency" }, { key: "dias", label: "Maior atraso", format: "days" }],
-        rows: scored.sort((a, b) => a.score.score - b.score.score).map((row) => ({ cliente: row.customer.legal_name, documento: row.customer.document ?? "—", cidade: customerCity(tables, row.customer.id), score: row.score.score, nivel: level[row.score.level], aberto: round2(row.score.openAmount), atraso: round2(row.score.lateAmount), dias: row.score.maxLate, _drill: toCustomer(row.customer.id) })),
+        columns: [{ key: "cliente", label: "Cliente" }, { key: "documento", label: "CPF/CNPJ" }, { key: "cidade", label: "Cidade" }, { key: "regiao", label: "Região" }, { key: "score", label: "Score", format: "number" }, { key: "nivel", label: "Situação" }, { key: "aberto", label: "Em aberto", format: "currency" }, { key: "atraso", label: "Em atraso", format: "currency" }, { key: "dias", label: "Maior atraso", format: "days" }],
+        rows: scored.sort((a, b) => a.score.score - b.score.score).map((row) => ({ cliente: row.customer.legal_name, documento: row.customer.document ?? "—", cidade: customerCity(tables, row.customer.id), regiao: customerRegion(tables, row.customer.id), score: row.score.score, nivel: level[row.score.level], aberto: round2(row.score.openAmount), atraso: round2(row.score.lateAmount), dias: row.score.maxLate, _drill: toCustomer(row.customer.id) })),
       },
     };
   },

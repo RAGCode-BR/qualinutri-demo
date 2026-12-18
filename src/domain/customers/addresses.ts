@@ -28,6 +28,8 @@ export type DeliveryAddress = CustomerAddress & {
   name: string;
   /** Inscrição estadual da propriedade, quando é outra. */
   state_registration: string;
+  /** Nome que sai na nota quando a venda é para esta propriedade; vazio usa "cliente – propriedade". */
+  invoice_name: string;
   is_default: boolean;
 };
 
@@ -40,7 +42,10 @@ export type CustomerAddresses = {
 };
 
 /** `scope` é "main", "billing" ou o id do endereço de entrega. */
-export type AddressProblem = { scope: string; field: AddressField | "name" | "state_registration"; message: string };
+export type AddressProblem = { scope: string; field: AddressField | "name" | "state_registration" | "invoice_name"; message: string };
+
+/** Limite do nome do destinatário na NF-e (o mesmo de invoiceName.ts, que importa este arquivo). */
+const INVOICE_NAME_LIMIT = 60;
 
 const COUNTRY = { country_code: "1058", country: "Brasil" };
 export const COUNTRY_LABEL = `${COUNTRY.country_code} · ${COUNTRY.country}`;
@@ -63,7 +68,7 @@ export function readDeliveries(value: unknown): DeliveryAddress[] {
   if (!Array.isArray(value)) return [];
   return value.map((item, index) => {
     const source = asObject(item);
-    return { ...readAddress(source), id: asText(source.id) || String(index + 1), name: asText(source.name), state_registration: asText(source.state_registration), is_default: source.is_default === true };
+    return { ...readAddress(source), id: asText(source.id) || String(index + 1), name: asText(source.name), state_registration: asText(source.state_registration), invoice_name: asText(source.invoice_name), is_default: source.is_default === true };
   });
 }
 
@@ -144,6 +149,9 @@ export function addressProblems(addresses: CustomerAddresses, previous: Customer
     if (registration && registration !== saved?.state_registration && !/^\d{8,14}$/.test(registration.replace(/[.\-/\s]/g, ""))) {
       problems.push({ scope: delivery.id, field: "state_registration", message: "Inscrição estadual inválida. Use de 8 a 14 números." });
     }
+    if (delivery.invoice_name.trim().length > INVOICE_NAME_LIMIT) {
+      problems.push({ scope: delivery.id, field: "invoice_name", message: `A nota aceita até ${INVOICE_NAME_LIMIT} caracteres; este tem ${delivery.invoice_name.trim().length}.` });
+    }
   }
   return problems;
 }
@@ -162,7 +170,7 @@ export function addressColumns(addresses: CustomerAddresses) {
     address: toJson(addresses.main) as Json,
     billing_address: (addresses.billingSameAsMain ? null : toJson(addresses.billing)) as Json,
     delivery_addresses: addresses.deliveries.map((delivery) => ({
-      ...toJson(delivery), id: delivery.id, name: delivery.name.trim() || null, state_registration: delivery.state_registration.trim() || null, is_default: delivery === chosen,
+      ...toJson(delivery), id: delivery.id, name: delivery.name.trim() || null, state_registration: delivery.state_registration.trim() || null, invoice_name: delivery.invoice_name.replace(/\s+/g, " ").trim() || null, is_default: delivery === chosen,
     })) as Json,
   };
 }

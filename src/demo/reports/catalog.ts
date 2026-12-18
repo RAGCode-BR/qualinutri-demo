@@ -1,7 +1,7 @@
 import { realSalesIds, realSalesReport, isRealReport } from "../history/reports";
 import { history, historySellers } from "../history/sales";
 import type { DemoTables } from "../store/types";
-import { customerCity, productGroup, sellerName, type FilterKey, type ReportDef } from "./core";
+import { customerCity, customerRegion, productGroup, sellerName, type FilterKey, type ReportDef } from "./core";
 import { SALES_REPORTS } from "./sales";
 import { OPERATION_REPORTS } from "./operations";
 
@@ -21,6 +21,7 @@ export function filterOptions(tables: DemoTables, key: FilterKey, report: Report
     case "product": return sorted(tables.catalog.products.map((product) => ({ value: product.name, label: product.name })));
     case "group": return sorted(tables.catalog.products.map((product) => ({ value: productGroup(tables, product.name, null), label: productGroup(tables, product.name, null) })));
     case "city": return sorted(tables.customers.map((customer) => customerCity(tables, customer.id)).map((city) => ({ value: city, label: city })));
+    case "region": return sorted(tables.customers.map((customer) => customerRegion(tables, customer.id)).map((region) => ({ value: region, label: region })));
     case "vehicle": return sorted([...tables.vehicles.map((vehicle) => vehicle.name), ...tables.erp.trips.map((trip) => trip.vehicle)].map((name) => ({ value: name, label: name })));
     case "status": return STATUS_OPTIONS[report.id] ?? [];
   }

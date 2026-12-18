@@ -5,6 +5,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { failure, Notice, success, type NoticeState } from "../../components/Notice";
 import { Panel } from "../../components/Panel";
 import { ScrollableTable } from "../../components/ScrollableTable";
+import { distinctRegions } from "../../domain/customers/region";
 import type { PalletSettings } from "../../domain/loads/summarizeLoad";
 import {
   getLoad,
@@ -75,6 +76,12 @@ function statusDate(load: LoadListItem) {
   if (load.status === "loaded") return formatDate(load.loaded_at);
   if (load.status === "cancelled") return formatDate(load.cancelled_at);
   return null;
+}
+
+/** Regiões de entrega da carga, na ordem das paradas. */
+function loadRegions(load: LoadListItem) {
+  const stops = [...load.load_items].sort((a, b) => a.stop_order - b.stop_order);
+  return distinctRegions(stops.map((item) => item.quotes?.customers?.delivery_region));
 }
 
 function customerNames(load: LoadListItem) {
@@ -269,6 +276,7 @@ export function LoadsPage() {
               const capacity = Number(load.capacity_kg_snapshot);
               const percent = capacity > 0 ? Math.round((weight / capacity) * 100) : 0;
               const names = customerNames(load);
+              const regions = loadRegions(load);
               const orders = new Set(load.load_items.map((item) => item.quote_id)).size;
               const date = statusDate(load);
               return (
@@ -299,7 +307,7 @@ export function LoadsPage() {
                   <td data-label="Entregas">
                     <span className="cell-value">
                       <span>{names.slice(0, 2).join(", ")}{names.length > 2 ? ` e mais ${names.length - 2}` : ""}</span>
-                      <span className="cell-sub">{orders} {orders === 1 ? "pedido" : "pedidos"}</span>
+                      <span className="cell-sub">{orders} {orders === 1 ? "pedido" : "pedidos"}{regions.length ? ` · ${regions.join(", ")}` : ""}</span>
                     </span>
                   </td>
                   <td className="action-cell">

@@ -1,5 +1,6 @@
 import { placeId, registrationProblem, salePlaces, sameIe, type SalePlace } from "../../domain/customers/stateRegistration";
 import { readDeliveries } from "../../domain/customers/addresses";
+import { saleIdentityProblem } from "../../domain/customers/saleIdentity";
 import type { DemoTables, Row } from "../store/types";
 import type { IeRecord, IeStatus } from "./types";
 
@@ -33,14 +34,15 @@ export function saleIe(tables: DemoTables, quote: Pick<Row<"quotes">, "customer_
 
 export type SaleRegistration = { places: SalePlace[]; place: SalePlace | undefined; problem: string | null };
 
-/** Local e IE da venda. Sem local escolhido, vale o padrão do cadastro. */
+/** Local e IE da venda, e se o cadastro deixa vender. Sem local escolhido, vale o padrão do cadastro. */
 export function saleRegistration(tables: DemoTables, customerId: string | null, chosen: string | null | undefined): SaleRegistration {
   const customer = tables.customers.find((item) => item.id === customerId);
   if (!customer) return { places: [], place: undefined, problem: customerId ? "Cliente não encontrado no cadastro." : "Venda sem cliente: escolha um cliente com inscrição estadual ativa." };
   const places = salePlaces(customer, mainIe(tables, customer));
   const place = chosen ? places.find((item) => item.id === chosen) : places[0];
   const status = place?.ie ? ieRecord(tables, customer.id, place.ie)?.status ?? null : null;
-  return { places, place, problem: registrationProblem(place, status, customer.ie_indicator) };
+  // Primeiro a IE; com ela em ordem, os documentos da pessoa física (CPF e RG).
+  return { places, place, problem: registrationProblem(place, status, customer.ie_indicator) ?? saleIdentityProblem(customer) };
 }
 
 /** O mesmo, para uma venda já gravada. */

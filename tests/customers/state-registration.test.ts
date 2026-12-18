@@ -18,7 +18,7 @@ async function setup(indicator: string | null, ie: string | null, deliveries: Re
   const { setDemoRole } = await import("../../src/demo/app/session");
   setDemoRole("administrador");
   const customer = await customers.createCustomer({ legalName: "Cliente IE" });
-  db.write((tables) => { Object.assign(tables.customers.find((item) => item.id === customer.id)!, { ie_indicator: indicator, state_registration: ie, address: main, delivery_addresses: deliveries }); });
+  db.write((tables) => { Object.assign(tables.customers.find((item) => item.id === customer.id)!, { ie_indicator: indicator, state_registration: ie, address: main, delivery_addresses: deliveries, person_type: "fisica", document: "529.982.247-25", rg: "1234567" }); });
   const item = db.read().quote_items[0];
   const sale = (place?: string, status: "approved" | "draft" = "approved"): QuoteSnapshot => ({
     status, calculationVersion: "teste", customerId: customer.id, customerName: "Cliente IE", customerDocument: null,

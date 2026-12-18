@@ -18,7 +18,9 @@ npm ci
 npm run dev
 ```
 
-A demonstração abre direto na calculadora e usa um catálogo fictício. Ela funciona sem configurar Supabase. As telas disponíveis são a calculadora e as consultas de produtos, descontos, condições e frete.
+`npm run dev` abre em http://localhost:5173 com login e com o cadastro de clientes do Supabase. Precisa do `.env` com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (modelo em `.env.example`). No primeiro login em cada navegador, o sistema envia ao banco os clientes que estavam guardados nele.
+
+`npm run dev:demo` abre a demonstração sem login, com dados fictícios.
 
 ## Verificação
 

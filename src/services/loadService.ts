@@ -1,4 +1,5 @@
 import { deliveryPlace, type AddressRow, type CustomerAddress } from "../domain/customers/addresses";
+import { regionOf } from "../domain/customers/region";
 import { supabase } from "../lib/supabase";
 import type { Packing, PalletSettings } from "../domain/loads/summarizeLoad";
 import type { Database, Json } from "../types/database.types";
@@ -6,7 +7,8 @@ import type { Database, Json } from "../types/database.types";
 export type Vehicle = Database["public"]["Tables"]["vehicles"]["Row"];
 export type LoadRow = Database["public"]["Tables"]["loads"]["Row"];
 export type LoadStatus = "planned" | "loaded" | "shipped" | "cancelled";
-export type LoadCandidate = Database["public"]["Functions"]["load_candidates"]["Returns"][number];
+/** Item a enviar, com a região de entrega do cliente (null quando não informada). */
+export type LoadCandidate = Database["public"]["Functions"]["load_candidates"]["Returns"][number] & { customer_region: string | null };
 
 export class LoadServiceError extends Error {
   constructor(message = "Não foi possível concluir a operação com a carga.") {
@@ -95,13 +97,13 @@ export async function savePalletSettings(settings: PalletSettings): Promise<void
 export type LoadFilter = "open" | "shipped" | "cancelled" | "all";
 
 export type LoadListItem = LoadRow & {
-  load_items: Array<{ quantity: number; quote_id: string; stop_order: number; quotes: { quote_number: number; customer_name_snapshot: string | null } | null }>;
+  load_items: Array<{ quantity: number; quote_id: string; stop_order: number; quotes: { quote_number: number; customer_name_snapshot: string | null; customers: { delivery_region: string | null } | null } | null }>;
 };
 
 export async function listLoads(filter: LoadFilter): Promise<LoadListItem[]> {
   let query = requireClient()
     .from("loads")
-    .select("*, load_items(quantity, quote_id, stop_order, quotes(quote_number, customer_name_snapshot))")
+    .select("*, load_items(quantity, quote_id, stop_order, quotes(quote_number, customer_name_snapshot, customers(delivery_region)))")
     .order("created_at", { ascending: false })
     .limit(100);
   if (filter === "open") query = query.in("status", ["planned", "loaded"]);
@@ -124,7 +126,7 @@ export type LoadDetailItem = {
     quote_number: number;
     customer_id: string | null;
     customer_name_snapshot: string | null;
-    customers: { phone: string | null; /** Local de entrega. */ address: CustomerAddress & { name: string } } | null;
+    customers: { phone: string | null; /** Local de entrega. */ address: CustomerAddress & { name: string }; /** Região de entrega do cadastro. */ region: string | null } | null;
   } | null;
 };
 
@@ -136,19 +138,19 @@ export async function getLoad(loadId: string): Promise<LoadDetail> {
     client.from("loads").select("*").eq("id", loadId).single(),
     client
       .from("load_items")
-      .select("id, quote_item_id, quote_id, quantity, weight_kg_snapshot, packing, stop_order, quote_items(product_name_snapshot, display_order), quotes(quote_number, customer_id, customer_name_snapshot, delivery_place, customers(phone, address, delivery_addresses))")
+      .select("id, quote_item_id, quote_id, quantity, weight_kg_snapshot, packing, stop_order, quote_items(product_name_snapshot, display_order), quotes(quote_number, customer_id, customer_name_snapshot, delivery_place, customers(phone, address, delivery_addresses, delivery_region))")
       .eq("load_id", loadId),
   ]);
   if (loadResult.error || !loadResult.data) throw toLoadError(loadResult.error, "Não foi possível abrir a carga.");
   if (itemsResult.error || !itemsResult.data) throw toLoadError(itemsResult.error, "Não foi possível abrir a carga.");
-  type Source = Omit<LoadDetailItem, "quotes"> & { quotes: (Omit<NonNullable<LoadDetailItem["quotes"]>, "customers"> & { delivery_place: Json | null; customers: (AddressRow & { phone: string | null }) | null }) | null };
+  type Source = Omit<LoadDetailItem, "quotes"> & { quotes: (Omit<NonNullable<LoadDetailItem["quotes"]>, "customers"> & { delivery_place: Json | null; customers: (AddressRow & { phone: string | null; delivery_region: string | null }) | null }) | null };
   const items = (itemsResult.data as unknown as Source[])
     .map((item): LoadDetailItem => {
       const customer = item.quotes?.customers;
       const place = deliveryPlace(customer, item.quotes?.delivery_place);
       return {
         ...item, weight_kg_snapshot: Number(item.weight_kg_snapshot),
-        quotes: item.quotes && { ...item.quotes, customers: customer ? { phone: place.phone || customer.phone, address: place } : null },
+        quotes: item.quotes && { ...item.quotes, customers: customer ? { phone: place.phone || customer.phone, address: place, region: regionOf(customer.delivery_region) } : null },
       };
     })
     .sort((a, b) => a.stop_order - b.stop_order
@@ -161,7 +163,14 @@ export async function getLoad(loadId: string): Promise<LoadDetail> {
 export async function listLoadCandidates(loadId: string | null): Promise<LoadCandidate[]> {
   const { data, error } = await requireClient().rpc("load_candidates", { p_load_id: loadId });
   if (error || !data) throw toLoadError(error, "Não foi possível carregar os pedidos a enviar.");
-  return data.map((row) => ({ ...row, weight_kg: Number(row.weight_kg) }));
+  const ids = [...new Set(data.flatMap((row) => row.customer_id ? [row.customer_id] : []))];
+  const regions = new Map<string, string | null>();
+  if (ids.length) {
+    const { data: customers, error: customersError } = await requireClient().from("customers").select("id, delivery_region").in("id", ids);
+    if (customersError || !customers) throw toLoadError(customersError, "Não foi possível carregar os pedidos a enviar.");
+    for (const customer of customers) regions.set(customer.id, regionOf(customer.delivery_region));
+  }
+  return data.map((row) => ({ ...row, weight_kg: Number(row.weight_kg), customer_region: row.customer_id ? regions.get(row.customer_id) ?? null : null }));
 }
 
 export type LoadInput = { vehicleId: string; plannedDate: string | null; notes: string | null };

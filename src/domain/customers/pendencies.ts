@@ -18,7 +18,8 @@ type CustomerFields = {
 };
 
 /**
- * O que falta ou está errado no cadastro. Só avisa: não impede editar nem vender.
+ * O que falta ou está errado no cadastro. Aqui só avisa e não impede editar. Na venda, CPF e RG
+ * da pessoa física barram (saleIdentity.ts), como a inscrição estadual; o resto não.
  * RG e WhatsApp só são cobrados do produtor rural.
  */
 export function customerPendencies({ document, document_raw, phone, email, whatsapp, ...fields }: CustomerFields): string[] {

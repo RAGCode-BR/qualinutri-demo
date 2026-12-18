@@ -1,3 +1,4 @@
+import { INVOICE_NAME_MAX, suggestedInvoiceName } from "../../../domain/customers/invoiceName";
 import { Copy, ExternalLink, MapPin, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Select } from "../../../components/Select";
@@ -25,6 +26,8 @@ type Props = {
   onFixed: (scope: string, fields?: string[]) => void;
   page: AddressPage;
   onPage: (page: AddressPage) => void;
+  /** Nome do cliente, para sugerir o nome que sai na nota de cada propriedade. */
+  customerName: string;
 };
 
 export const addressFieldId = (scope: string, field: Field) => `customer-address-${scope}-${field}`;
@@ -140,7 +143,16 @@ function fixedBy(change: Partial<DeliveryAddress> | ((current: CustomerAddress) 
   return typeof change === "function" ? Object.entries(change(current)).filter(([, text]) => text).map(([field]) => field) : Object.keys(change);
 }
 
-export function AddressTab({ isNew, value, onChange, problems, onFixed, page, onPage }: Props) {
+/** Explica o que sai na nota quando o campo fica vazio, e avisa se a sugestão passa do limite. */
+function invoiceHint(suggested: string, typed: string) {
+  if (typed.trim()) return `Até ${INVOICE_NAME_MAX} caracteres (limite da NF-e).`;
+  if (!suggested) return "Vazio: sai o nome do cliente com o nome da propriedade.";
+  return suggested.length > INVOICE_NAME_MAX
+    ? `Vazio, sairia "${suggested}", que passa de ${INVOICE_NAME_MAX} caracteres: a nota corta o final. Escreva um nome menor.`
+    : `Vazio, sai "${suggested}".`;
+}
+
+export function AddressTab({ isNew, value, onChange, problems, onFixed, page, onPage, customerName }: Props) {
   const [municipalities, setMunicipalities] = useState<Municipalities | null>(null);
   useEffect(() => { loadMunicipalities().then(setMunicipalities).catch(() => undefined); }, []);
 
@@ -158,7 +170,7 @@ export function AddressTab({ isNew, value, onChange, problems, onFixed, page, on
 
   const addDelivery = (address: Partial<CustomerAddress>) => onChange((current) => ({
     ...current,
-    deliveries: [...current.deliveries, { ...emptyAddress, ...address, id: crypto.randomUUID(), name: "", state_registration: "", is_default: current.deliveries.length === 0 }],
+    deliveries: [...current.deliveries, { ...emptyAddress, ...address, id: crypto.randomUUID(), name: "", state_registration: "", invoice_name: "", is_default: current.deliveries.length === 0 }],
   }));
   const removeDelivery = (id: string) => {
     onChange((current) => {
@@ -216,6 +228,10 @@ export function AddressTab({ isNew, value, onChange, problems, onFixed, page, on
             </FormField>
             <FormField id={addressFieldId(delivery.id, "state_registration")} label="Inscrição estadual da propriedade" error={errorsOf(delivery.id).state_registration} className="span-2">
               {(props) => <input {...props} autoComplete="off" inputMode="numeric" maxLength={20} placeholder="Só se for diferente da principal" value={delivery.state_registration} onChange={(event) => changeDelivery(delivery.id, { state_registration: event.target.value })} />}
+            </FormField>
+            <FormField id={addressFieldId(delivery.id, "invoice_name")} label="Nome que sai na nota" error={errorsOf(delivery.id).invoice_name} className="customer-grid-full"
+              hint={invoiceHint(suggestedInvoiceName(customerName, delivery.name), delivery.invoice_name)}>
+              {(props) => <input {...props} autoComplete="off" maxLength={80} placeholder={suggestedInvoiceName(customerName, delivery.name) || "Ex.: Claudineia – Sítio 14 de Maio"} value={delivery.invoice_name} onChange={(event) => changeDelivery(delivery.id, { invoice_name: event.target.value })} />}
             </FormField>
           </div>
           <AddressFields scope={delivery.id} value={delivery} onChange={(change) => changeDelivery(delivery.id, change)} errors={errorsOf(delivery.id)} municipalities={municipalities} isNew={isNew} withCoordinates withPhone />

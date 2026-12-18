@@ -4,13 +4,14 @@ import logoUrl from "../../assets/qualinutri-logo.svg";
 import type { LoadDetail, LoadDetailItem, LoadStatus } from "../../services/loadService";
 import { formatNumber } from "../../utils/formatters";
 import { cityLine, streetLine } from "../../domain/customers/addresses";
+import { distinctRegions, regionLabel } from "../../domain/customers/region";
 import { formatDate, formatKg, formatPlate, loadStatusLabels, packingLabels } from "./loadModel";
 
 type Stop = { order: number; items: LoadDetailItem[] };
 
 function customerPlace(item: LoadDetailItem) {
   const customer = item.quotes?.customers;
-  return customer && [customer.address.name, streetLine(customer.address), customer.address.district, cityLine(customer.address), customer.phone].filter(Boolean).join(" · ");
+  return customer && [`Região: ${regionLabel(customer.region)}`, customer.address.name, streetLine(customer.address), customer.address.district, cityLine(customer.address), customer.phone].filter(Boolean).join(" · ");
 }
 
 /**
@@ -55,6 +56,7 @@ export function LoadPrint({ detail, onDone }: { detail: LoadDetail; onDone: () =
     else stops.push({ order: item.stop_order, items: [item] });
   }
   const totalBags = items.reduce((total, item) => total + item.quantity, 0);
+  const regions = distinctRegions(stops.map((stop) => stop.items[0].quotes?.customers?.region));
 
   return createPortal(
     <div className="print-root" ref={rootRef}>
@@ -73,6 +75,7 @@ export function LoadPrint({ detail, onDone }: { detail: LoadDetail; onDone: () =
           <div><dt>Saída prevista</dt><dd>{formatDate(load.planned_date) ?? "Não informada"}</dd></div>
           <div><dt>Peso total</dt><dd>{formatKg(Number(load.total_weight_kg))} de {formatKg(Number(load.capacity_kg_snapshot))}</dd></div>
           <div><dt>Volumes</dt><dd>{formatNumber(totalBags)} sacas{load.pallet_count > 0 ? `, ${formatNumber(load.pallet_count)} paletes` : ""}</dd></div>
+          {regions.length > 0 && <div className="load-doc-wide"><dt>{regions.length === 1 ? "Região" : "Regiões"}</dt><dd>{regions.join(", ")}</dd></div>}
         </dl>
         {load.notes && <p className="load-doc-notes"><strong>Observações:</strong> {load.notes}</p>}
 

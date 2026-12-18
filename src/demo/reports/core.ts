@@ -1,3 +1,4 @@
+import { regionLabel } from "../../domain/customers/region";
 import type { DemoTables } from "../store/types";
 import { addDays, isoDate } from "../store/ids";
 
@@ -11,6 +12,8 @@ export type ReportFilters = {
   product: string;
   group: string;
   city: string;
+  /** Região de entrega do cadastro do cliente. */
+  region: string;
   status: string;
   vehicle: string;
 };
@@ -87,12 +90,13 @@ export const FILTER_LABEL: Record<FilterKey, string> = {
   product: "Produto",
   group: "Linha de produto",
   city: "Cidade",
+  region: "Região",
   status: "Situação",
   vehicle: "Veículo",
 };
 
 export function defaultFilters(today: Date): ReportFilters {
-  return { from: isoDate(addDays(today, -89)), to: isoDate(today), seller: "", customer: "", product: "", group: "", city: "", status: "", vehicle: "" };
+  return { from: isoDate(addDays(today, -89)), to: isoDate(today), seller: "", customer: "", product: "", group: "", city: "", region: "", status: "", vehicle: "" };
 }
 
 /* ---------- ajudantes ---------- */
@@ -188,6 +192,12 @@ export function customerCity(tables: DemoTables, customerId: string | null) {
   const customer = customerId ? tables.customers.find((item) => item.id === customerId) : undefined;
   const address = customer?.address && typeof customer.address === "object" && !Array.isArray(customer.address) ? customer.address as Record<string, string | null> : {};
   return address.city ?? "Sem cidade";
+}
+
+/** Região de entrega do cadastro; "Sem região" quando não informada. */
+export function customerRegion(tables: DemoTables, customerId: string | null) {
+  const customer = customerId ? tables.customers.find((item) => item.id === customerId) : undefined;
+  return regionLabel(customer?.delivery_region);
 }
 
 export function productGroup(tables: DemoTables, productName: string, category: string | null) {

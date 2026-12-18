@@ -75,6 +75,8 @@ export function buildCustomers(rng: Rng, today: Date): { customers: Row<"custome
       legal_name: legalName,
       trade_name: isCompany ? null : (chance(rng, 0.6) ? `Fazenda ${pick(rng, farmWords)}` : null),
       document: isCompany ? fakeCnpj(rng) : fakeCpf(rng),
+      // RG fictício fora do sorteio, para não mudar os ids dos exemplos.
+      rg: isCompany ? null : String(1_000_000 + ((index * 7919) % 8_999_999)),
       phone,
       email: chance(rng, 0.5) ? `${legalName.split(" ")[0].normalize("NFD").replace(/[^a-zA-Z]/g, "").toLowerCase()}${int(rng, 1, 99)}@exemplo.com.br` : null,
       ...emptyCustomerBlocks,

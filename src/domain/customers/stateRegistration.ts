@@ -28,7 +28,7 @@ export function salePlaces(customer: AddressRow, mainIe: string | null): SalePla
   const deliveries = readDeliveries(customer.delivery_addresses);
   const places = deliveries.map(({ state_registration, is_default, ...delivery }) => ({ place: { ...delivery, ie: state_registration || mainIe }, is_default }))
     .sort((a, b) => Number(b.is_default) - Number(a.is_default)).map((item) => item.place);
-  if (!places.length || mainIe) places.push({ ...readAddress(customer.address), id: MAIN_PLACE, name: "", ie: mainIe });
+  if (!places.length || mainIe) places.push({ ...readAddress(customer.address), id: MAIN_PLACE, name: "", invoice_name: "", ie: mainIe });
   return places;
 }
 

@@ -1,3 +1,4 @@
+import { INVOICE_NAME_MAX } from "../../../domain/customers/invoiceName";
 import { SINTEGRA_URL } from "../../../domain/customers/stateRegistration";
 import { ExternalLink, Globe, Mail, MessageCircle, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -94,6 +95,10 @@ export function IdentificationTab({ code, basics, onBasics, value, onChange, err
         <label htmlFor="tradeName">Apelido/nome fantasia</label>
         <input id="tradeName" maxLength={200} placeholder="Ex.: Sítio Boa Vista" value={basics.tradeName ?? ""} onChange={(event) => onBasics({ tradeName: event.target.value })} />
       </div>
+      {field("invoiceName", "Nome que sai na nota", (props) => <input {...props} maxLength={80} autoComplete="off" placeholder={basics.legalName.trim() || "Ex.: Claudineia – Sítio 14 de Maio"} value={value.invoiceName} onChange={(event) => onChange({ invoiceName: event.target.value })} />, {
+        className: "span-2",
+        hint: `Vazio: sai o nome acima. Até ${INVOICE_NAME_MAX} caracteres (limite da NF-e). Cada propriedade tem o seu na aba Endereço.`,
+      })}
 
       {field("personType", "Tipo de pessoa", ({ id }) => <Select id={id} value={value.personType} onChange={(personType) => onChange({ personType })} options={[...PERSON_TYPES]} />, { required: true })}
       {field("document", isCompany ? "CNPJ" : value.personType === "fisica" ? "CPF" : "CPF ou CNPJ", (props) => <input {...props} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={DOCUMENT_MAX_LENGTH} value={basics.document ?? ""} onChange={(event) => changeDocument(event.target.value)} />, {

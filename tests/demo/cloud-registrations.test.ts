@@ -81,12 +81,17 @@ test("cliente importado só conta como editado quando alguém o alterou", async 
   expect(data?.credit).toHaveLength(1);
 });
 
-test("clientes de exemplo da demonstração não são enviados", async () => {
+test("clientes de exemplo da demonstração não são enviados; os cadastrados à mão, sim", async () => {
   await device(false);
+  const { buildSeed } = await import("../../src/demo/seed");
+  const stored = JSON.parse(localStorage.getItem(OLD)!);
+  const examples = buildSeed(new Date("2026-03-01T12:00:00")).customers;
+  stored.tables.customers.push(...examples);
+  localStorage.setItem(OLD, JSON.stringify(stored));
   await enter(admin);
   const data = await (await import("../../src/demo/cloud/upload")).findDeviceData();
-  expect(data?.customers.map((item) => item.source_id)).toEqual(["tga:1:F1", "tga:1:F2"]);
-  expect(data?.credit).toEqual([]);
+  expect(examples.length).toBeGreaterThan(0);
+  expect(data?.customers.map((item) => item.source_id)).toEqual(["tga:1:F1", "tga:1:F2", "local-1"]);
 });
 
 test("já enviado não repete; o crédito espera um administrador", async () => {

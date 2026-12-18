@@ -8,6 +8,7 @@ import type { EvidenceRef } from "../checklist/types";
 import { commitCashLine, prepareCounterSettlement, registerPendingCash } from "./cash";
 import { PAYMENT_METHODS } from "./types";
 import { saleIe } from "./ie";
+import { invoiceNameFor } from "../../domain/customers/invoiceName";
 import type { SettlementInput, Settlement, SupplierCredit, Anticipation, Approval, BankId, ExtraReceivable, FleetRequest, Invoice, Mdfe, ProductionOrder, Receipt } from "./types";
 
 export class ErpError extends Error {
@@ -81,11 +82,14 @@ export async function emitInvoice(quoteId: string): Promise<Invoice> {
   if (tables.erp.invoices.some((item) => item.quoteId === quoteId && item.status === "autorizada")) throw new ErpError("Este pedido já tem NF-e autorizada.");
   const ie = saleIe(tables, quote);
   if (ie && ie.status !== "ativa" && ie.status !== "não consultada") throw new ErpError(`Emissão bloqueada: inscrição estadual ${ie.ie} está ${ie.status} no SINTEGRA.`);
+  // Destinatário: o nome que sai na nota da propriedade escolhida na venda (ou do cliente).
+  const customer = quote.customer_id ? tables.customers.find((item) => item.id === quote.customer_id) : undefined;
+  const recipient = (customer && invoiceNameFor(customer, quote.delivery_place)) || quote.customer_name_snapshot || "Consumidor";
   await simulateLatency(null);
   let invoice: Invoice | null = null;
   db.write((current) => {
     current.erp.seq.invoice += 1;
-    invoice = { id: newId(), number: current.erp.seq.invoice, quoteId, customer: quote.customer_name_snapshot ?? "Consumidor", customerId: quote.customer_id, value: quote.grand_total, date: isoDateTime(today()), status: "autorizada", protocol: `151${Math.floor(100000000 + Math.random() * 899999999)}`, rejection: null };
+    invoice = { id: newId(), number: current.erp.seq.invoice, quoteId, customer: recipient, customerId: quote.customer_id, value: quote.grand_total, date: isoDateTime(today()), status: "autorizada", protocol: `151${Math.floor(100000000 + Math.random() * 899999999)}`, rejection: null };
     current.erp.invoices.push(invoice);
   });
   return invoice!;

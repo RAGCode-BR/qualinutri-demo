@@ -269,6 +269,7 @@ export function CustomerFormDialog({ customer, onClose, onSaved }: CustomerFormD
             onFixed={(scope, fields) => setProblems((current) => current.filter((problem) => !isAddress(problem) || problem.scope !== scope || Boolean(fields && !fields.includes(problem.field))))}
             page={addressPage}
             onPage={setAddressPage}
+            customerName={form.legalName}
           />
         </div>
         {!isCompany && <div role="tabpanel" id="customer-panel-personal" aria-labelledby="customer-tab-personal" hidden={tab !== "personal"}>

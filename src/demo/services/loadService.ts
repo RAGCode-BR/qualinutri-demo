@@ -1,4 +1,5 @@
 import { deliveryPlace, type CustomerAddress } from "../../domain/customers/addresses";
+import { regionOf } from "../../domain/customers/region";
 import { summarizeLoad, type Packing, type PalletSettings } from "../../domain/loads/summarizeLoad";
 import type { Database, Json } from "../../types/database.types";
 import { getDemoViewer } from "../app/session";
@@ -10,7 +11,8 @@ import { nowIso } from "./common";
 export type Vehicle = Row<"vehicles">;
 export type LoadRow = Row<"loads">;
 export type LoadStatus = "planned" | "loaded" | "shipped" | "cancelled";
-export type LoadCandidate = Database["public"]["Functions"]["load_candidates"]["Returns"][number];
+/** Item a enviar, com a região de entrega do cliente (null quando não informada). */
+export type LoadCandidate = Database["public"]["Functions"]["load_candidates"]["Returns"][number] & { customer_region: string | null };
 
 export class LoadServiceError extends Error {
   constructor(message = "Não foi possível concluir a operação com a carga.") {
@@ -106,7 +108,7 @@ export async function savePalletSettings(settings: PalletSettings): Promise<void
 export type LoadFilter = "open" | "shipped" | "cancelled" | "all";
 
 export type LoadListItem = LoadRow & {
-  load_items: Array<{ quantity: number; quote_id: string; stop_order: number; quotes: { quote_number: number; customer_name_snapshot: string | null } | null }>;
+  load_items: Array<{ quantity: number; quote_id: string; stop_order: number; quotes: { quote_number: number; customer_name_snapshot: string | null; customers: { delivery_region: string | null } | null } | null }>;
 };
 
 export async function listLoads(filter: LoadFilter): Promise<LoadListItem[]> {
@@ -121,7 +123,8 @@ export async function listLoads(filter: LoadFilter): Promise<LoadListItem[]> {
         ...load,
         load_items: tables.load_items.filter((item) => item.load_id === load.id).map((item) => {
           const quote = tables.quotes.find((row) => row.id === item.quote_id);
-          return { quantity: item.quantity, quote_id: item.quote_id, stop_order: item.stop_order, quotes: quote ? { quote_number: quote.quote_number, customer_name_snapshot: quote.customer_name_snapshot } : null };
+          const customer = quote?.customer_id ? tables.customers.find((row) => row.id === quote.customer_id) : undefined;
+          return { quantity: item.quantity, quote_id: item.quote_id, stop_order: item.stop_order, quotes: quote ? { quote_number: quote.quote_number, customer_name_snapshot: quote.customer_name_snapshot, customers: customer ? { delivery_region: regionOf(customer.delivery_region) } : null } : null };
         }),
       })));
   });
@@ -140,7 +143,7 @@ export type LoadDetailItem = {
     quote_number: number;
     customer_id: string | null;
     customer_name_snapshot: string | null;
-    customers: { phone: string | null; /** Local de entrega. */ address: CustomerAddress & { name: string } } | null;
+    customers: { phone: string | null; /** Local de entrega. */ address: CustomerAddress & { name: string }; /** Região de entrega do cadastro. */ region: string | null } | null;
   } | null;
 };
 
@@ -160,7 +163,7 @@ export async function getLoad(loadId: string): Promise<LoadDetail> {
         id: item.id, quote_item_id: item.quote_item_id, quote_id: item.quote_id, quantity: item.quantity, weight_kg_snapshot: Number(item.weight_kg_snapshot),
         packing: (item.packing === "pallet" ? "pallet" : "loose") as Packing, stop_order: item.stop_order,
         quote_items: quoteItem ? { product_name_snapshot: quoteItem.product_name_snapshot, display_order: quoteItem.display_order } : null,
-        quotes: quote ? { quote_number: quote.quote_number, customer_id: quote.customer_id, customer_name_snapshot: quote.customer_name_snapshot, customers: customer ? { phone: deliveryPlace(customer, quote.delivery_place).phone || customer.phone, address: deliveryPlace(customer, quote.delivery_place) } : null } : null,
+        quotes: quote ? { quote_number: quote.quote_number, customer_id: quote.customer_id, customer_name_snapshot: quote.customer_name_snapshot, customers: customer ? { phone: deliveryPlace(customer, quote.delivery_place).phone || customer.phone, address: deliveryPlace(customer, quote.delivery_place), region: regionOf(customer.delivery_region) } : null } : null,
       };
     }).sort((a, b) => a.stop_order - b.stop_order
       || (a.quotes?.quote_number ?? 0) - (b.quotes?.quote_number ?? 0)
@@ -183,6 +186,7 @@ export function candidatesFor(tables: DemoTables, loadId: string | null): LoadCa
   const allocated = allocatedByItem(tables, loadId);
   const inThisLoad = new Map(tables.load_items.filter((item) => item.load_id === loadId).map((item) => [item.quote_item_id, item.quantity]));
   const approved = new Map(tables.quotes.filter((quote) => quote.status === "approved").map((quote) => [quote.id, quote]));
+  const regions = new Map(tables.customers.map((customer) => [customer.id, regionOf(customer.delivery_region)]));
   return tables.quote_items
     .filter((item) => approved.has(item.quote_id))
     .map((item) => {
@@ -191,6 +195,7 @@ export function candidatesFor(tables: DemoTables, loadId: string | null): LoadCa
         allocated: allocated.get(item.id) ?? 0, approved_at: quote.approved_at, customer_id: quote.customer_id, customer_name: quote.customer_name_snapshot,
         display_order: item.display_order, in_this_load: inThisLoad.get(item.id) ?? 0, product_name: item.product_name_snapshot, quantity: item.quantity,
         quote_id: item.quote_id, quote_item_id: item.id, quote_number: quote.quote_number, weight_kg: Number(item.weight_kg_snapshot),
+        customer_region: quote.customer_id ? regions.get(quote.customer_id) ?? null : null,
       };
     })
     .filter((row) => row.in_this_load > 0 || row.allocated < row.quantity)

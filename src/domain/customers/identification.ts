@@ -29,6 +29,8 @@ export type CustomerContact = { name: string; role: string; phone: string };
  */
 export type CustomerIdentification = {
   kind: string;
+  /** Nome que sai na nota; vazio usa o nome/razão social. */
+  invoiceName: string;
   personType: string;
   ieIndicator: string;
   stateRegistration: string;
@@ -102,6 +104,9 @@ export function formatProblems(identification: CustomerIdentification, previous:
     const phone = validatePhone(identification[field]);
     if (touched(field) && !phone.valid) problems.push({ field, message: phone.message });
   }
+  if (identification.invoiceName.replace(/\s+/g, " ").trim().length > 60) {
+    problems.push({ field: "invoiceName", message: `A nota aceita até 60 caracteres; este tem ${identification.invoiceName.replace(/\s+/g, " ").trim().length}.` });
+  }
   if (identification.contacts.some((contact) => !contact.name.trim() && (contact.role.trim() || contact.phone.trim()))) {
     problems.push({ field: "contacts", message: "Informe o nome do contato." });
   }
@@ -119,6 +124,7 @@ const phoneText = (value: string) => { const phone = validatePhone(value); retur
 export function identificationColumns(identification: CustomerIdentification) {
   return {
     kind: identification.kind || "cliente",
+    invoice_name: text(identification.invoiceName.replace(/\s+/g, " ")),
     person_type: text(identification.personType),
     ie_indicator: text(identification.ieIndicator),
     state_registration: identification.ieIndicator === "isento" || identification.ieIndicator === "nao_contribuinte" ? null : text(identification.stateRegistration),
@@ -155,6 +161,7 @@ export function readContacts(value: unknown): CustomerContact[] {
 export function toIdentification(row: IdentificationRow | undefined, today: string): CustomerIdentification {
   return {
     kind: row?.kind ?? "cliente",
+    invoiceName: row?.invoice_name ?? "",
     personType: row?.person_type ?? "",
     ieIndicator: row?.ie_indicator ?? "",
     stateRegistration: row?.state_registration ?? "",

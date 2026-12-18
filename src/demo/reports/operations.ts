@@ -3,7 +3,7 @@ import { isLate, isSettled, receivables } from "../kpis/finance";
 import { CHECKLIST_TABS } from "../checklist/tabs";
 import { costByTarget, tabSummary } from "../checklist/compliance";
 import {
-  customerCity, daysBetween, fd, groupBy, inPeriod, localDay, round2, series, sum, toLoad, toQuote, topWithOthers,
+  customerCity, customerRegion, daysBetween, fd, groupBy, inPeriod, localDay, round2, series, sum, toLoad, toQuote, topWithOthers,
   type ReportDef, type Row,
 } from "./core";
 
@@ -14,13 +14,14 @@ const receivable: ReportDef = {
   area: "financeiro",
   title: "Contas a receber e atrasos",
   description: "Parcelas a receber por vencimento, idade dos atrasos (aging) e o que entra nas próximas semanas.",
-  filters: ["customer", "city", "status"],
+  filters: ["customer", "city", "region", "status"],
   run(tables, filters, today) {
     const todayKey = isoDate(today);
     const all = receivables(tables, today).filter((item) => {
       const quote = tables.quotes.find((row) => row.id === item.quoteId);
       if (filters.customer && quote?.customer_id !== filters.customer) return false;
       if (filters.city && customerCity(tables, quote?.customer_id ?? null) !== filters.city) return false;
+      if (filters.region && customerRegion(tables, quote?.customer_id ?? null) !== filters.region) return false;
       return true;
     });
     const state = (item: (typeof all)[number]) => isSettled(item, todayKey) ? "pago" : isLate(item, todayKey) ? "vencido" : "a_vencer";
@@ -168,10 +169,20 @@ const loadsReport: ReportDef = {
   area: "logistica",
   title: "Cargas e ocupação dos caminhões",
   description: "Cargas montadas, toneladas transportadas, ocupação de cada caminhão e entregas.",
-  filters: ["vehicle", "status"],
+  filters: ["vehicle", "region", "status"],
   run(tables, filters) {
     const STATUS = { planned: "Planejada", loaded: "Carregada", shipped: "Expedida", cancelled: "Cancelada" } as Record<string, string>;
-    const list = tables.loads.filter((load) => inPeriod(load.planned_date ?? load.created_at, filters) && (!filters.vehicle || load.vehicle_name_snapshot === filters.vehicle) && (!filters.status || load.status === filters.status));
+    const quoteCustomer = new Map(tables.quotes.map((quote) => [quote.id, quote.customer_id]));
+    // Peso de cada entrega pela região do cliente; uma carga pode passar por mais de uma região.
+    const regionWeights = (loadId: string) => {
+      const weights = new Map<string, number>();
+      for (const item of tables.load_items.filter((row) => row.load_id === loadId)) {
+        const region = customerRegion(tables, quoteCustomer.get(item.quote_id) ?? null);
+        weights.set(region, (weights.get(region) ?? 0) + item.quantity * Number(item.weight_kg_snapshot));
+      }
+      return weights;
+    };
+    const list = tables.loads.filter((load) => inPeriod(load.planned_date ?? load.created_at, filters) && (!filters.vehicle || load.vehicle_name_snapshot === filters.vehicle) && (!filters.status || load.status === filters.status) && (!filters.region || regionWeights(load.id).has(filters.region)));
     const valid = list.filter((load) => load.status !== "cancelled");
     const stops = (loadId: string) => new Set(tables.load_items.filter((item) => item.load_id === loadId).map((item) => item.stop_order)).size;
     const occupancy = (load: (typeof list)[number]) => load.capacity_kg_snapshot ? load.total_weight_kg / load.capacity_kg_snapshot * 100 : 0;
@@ -186,12 +197,13 @@ const loadsReport: ReportDef = {
       charts: [
         { kind: "bar", id: "vehicle", title: "Toneladas por caminhão", format: "tons", items: [...groupBy(valid, (load) => load.vehicle_name_snapshot)].map(([name, items]) => ({ label: name, value: round2(sum(items, (load) => load.total_weight_kg) / 1000), drill: fd("vehicle", name) })) },
         { kind: "bar", id: "occupancy", title: "Ocupação média por caminhão (%)", format: "percent", items: [...groupBy(valid, (load) => load.vehicle_name_snapshot)].map(([name, items]) => ({ label: name, value: round2(sum(items, occupancy) / items.length), drill: fd("vehicle", name) })) },
+        { kind: "bar", id: "region", title: "Toneladas por região", format: "tons", items: [...valid.reduce((total, load) => { for (const [region, kg] of regionWeights(load.id)) total.set(region, (total.get(region) ?? 0) + kg); return total; }, new Map<string, number>())].map(([region, kg]) => ({ label: region, value: round2(kg / 1000), drill: fd("region", region) })).sort((a, b) => b.value - a.value).slice(0, 10) },
         { kind: "donut", id: "status", title: "Situação das cargas", format: "number", items: [...groupBy(list, (load) => load.status)].map(([status, items]) => ({ label: STATUS[status] ?? status, value: items.length, drill: fd("status", status) })) },
       ],
       table: {
         title: "Cargas",
-        columns: [{ key: "carga", label: "Carga" }, { key: "data", label: "Saída", format: "date" }, { key: "veiculo", label: "Veículo" }, { key: "situacao", label: "Situação" }, { key: "entregas", label: "Entregas", format: "number" }, { key: "peso", label: "Peso", format: "tons" }, { key: "ocupacao", label: "Ocupação", format: "percent" }, { key: "paletes", label: "Paletes", format: "number" }],
-        rows: [...list].sort((a, b) => b.load_number - a.load_number).map((load) => ({ carga: `#${load.load_number}`, data: (load.planned_date ?? localDay(load.created_at)).slice(0, 10), veiculo: load.vehicle_name_snapshot, situacao: STATUS[load.status] ?? load.status, entregas: stops(load.id), peso: round2(load.total_weight_kg / 1000), ocupacao: round2(occupancy(load)), paletes: load.pallet_count, _drill: toLoad(load.id) })),
+        columns: [{ key: "carga", label: "Carga" }, { key: "data", label: "Saída", format: "date" }, { key: "veiculo", label: "Veículo" }, { key: "situacao", label: "Situação" }, { key: "regioes", label: "Regiões" }, { key: "entregas", label: "Entregas", format: "number" }, { key: "peso", label: "Peso", format: "tons" }, { key: "ocupacao", label: "Ocupação", format: "percent" }, { key: "paletes", label: "Paletes", format: "number" }],
+        rows: [...list].sort((a, b) => b.load_number - a.load_number).map((load) => ({ carga: `#${load.load_number}`, data: (load.planned_date ?? localDay(load.created_at)).slice(0, 10), veiculo: load.vehicle_name_snapshot, situacao: STATUS[load.status] ?? load.status, regioes: [...regionWeights(load.id).keys()].join(", ") || "—", entregas: stops(load.id), peso: round2(load.total_weight_kg / 1000), ocupacao: round2(occupancy(load)), paletes: load.pallet_count, _drill: toLoad(load.id) })),
       },
     };
   },

@@ -4,6 +4,7 @@ import { DateInput } from "../../components/DateInput";
 import { EmptyState } from "../../components/EmptyState";
 import { Panel } from "../../components/Panel";
 import { Select } from "../../components/Select";
+import { NO_REGION, regionLabel } from "../../domain/customers/region";
 import { summarizeLoad, type LoadLine, type Packing, type PalletSettings } from "../../domain/loads/summarizeLoad";
 import { listLoadCandidates, saveLoad, type LoadCandidate, type Vehicle } from "../../services/loadService";
 import { formatNumber } from "../../utils/formatters";
@@ -32,6 +33,8 @@ type CandidateOrder = {
   quoteNumber: number;
   customerKey: string;
   customerName: string;
+  /** Região de entrega do cliente; null quando não informada. */
+  region: string | null;
   approvedAt: string | null;
   items: CandidateItem[];
 };
@@ -51,6 +54,7 @@ function groupCandidates(rows: LoadCandidate[]): CandidateOrder[] {
         quoteNumber: row.quote_number,
         customerKey: customerKeyOf(row.quote_id, row.customer_id),
         customerName: row.customer_name || "Sem cliente vinculado",
+        region: row.customer_region,
         approvedAt: row.approved_at,
         items: [],
       };
@@ -91,6 +95,8 @@ export function LoadEditor({ initial, vehicles, pallet, onChange, onClose }: Loa
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
+  /** Região escolhida na lista de pedidos; vazio mostra todas. */
+  const [region, setRegion] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -133,9 +139,15 @@ export function LoadEditor({ initial, vehicles, pallet, onChange, onClose }: Loa
   });
 
   const term = normalize(search.trim().replace(/^#/, ""));
-  const available = candidates
-    .filter((order) => !state.orders[order.quoteId] && order.items.some((item) => item.available > 0))
-    .filter((order) => !term || normalize(order.customerName).includes(term) || String(order.quoteNumber).includes(term));
+  const pending = candidates.filter((order) => !state.orders[order.quoteId] && order.items.some((item) => item.available > 0));
+  const regionOptions = [...new Set(pending.map((order) => regionLabel(order.region)))]
+    .sort((a, b) => a === NO_REGION ? 1 : b === NO_REGION ? -1 : a.localeCompare(b, "pt-BR"))
+    .map((label) => ({ value: label, label: `${label} (${pending.filter((order) => regionLabel(order.region) === label).length})` }));
+  // Região escolhida que deixou de ter pedidos (ex.: todos já na carga) volta a mostrar todas.
+  const regionFilter = regionOptions.some((option) => option.value === region) ? region : "";
+  const available = pending
+    .filter((order) => !regionFilter || regionLabel(order.region) === regionFilter)
+    .filter((order) => !term || normalize(order.customerName).includes(term) || normalize(order.region ?? "").includes(term) || String(order.quoteNumber).includes(term));
 
   function update(changes: Partial<EditorState>) {
     setState((current) => ({ ...current, ...changes }));
@@ -276,7 +288,7 @@ export function LoadEditor({ initial, vehicles, pallet, onChange, onClose }: Loa
                   <li key={group.key} className="load-stop">
                     <div className="load-stop-head">
                       <span className="load-stop-number">{ordinal(index + 1)}</span>
-                      <strong>{group.orders[0].customerName}</strong>
+                      <strong>{group.orders[0].customerName}<span className="load-stop-region">{regionLabel(group.orders[0].region)}</span></strong>
                       <span className={light ? "load-stop-weight is-light" : "load-stop-weight"}>{formatKg(weight)}</span>
                       <span className="load-stop-move">
                         <button type="button" className="row-button" disabled={index === 0} onClick={() => moveStop(index, -1)} aria-label={`Entregar ${group.orders[0].customerName} antes`}>↑</button>
@@ -353,13 +365,21 @@ export function LoadEditor({ initial, vehicles, pallet, onChange, onClose }: Loa
             </div>
           ) : loading ? <p className="panel-loading">Carregando pedidos…</p> : (
             <>
-              <div className="field load-search">
-                <label className="sr-only" htmlFor="loadSearch">Buscar pedido</label>
-                <input id="loadSearch" type="search" placeholder="Buscar por cliente ou número do pedido" value={search} onChange={(event) => setSearch(event.target.value)} />
+              <div className="load-filters">
+                <div className="field load-search">
+                  <label className="sr-only" htmlFor="loadSearch">Buscar pedido</label>
+                  <input id="loadSearch" type="search" placeholder="Buscar por cliente, região ou número do pedido" value={search} onChange={(event) => setSearch(event.target.value)} />
+                </div>
+                {regionOptions.length > 1 && (
+                  <div className="field load-region-filter">
+                    <label className="sr-only" htmlFor="loadRegion">Região</label>
+                    <Select id="loadRegion" aria-label="Região de entrega" value={regionFilter} onChange={setRegion} options={[{ value: "", label: "Todas as regiões" }, ...regionOptions]} />
+                  </div>
+                )}
               </div>
               {available.length === 0 ? (
-                <EmptyState title={term ? "Nenhum pedido encontrado." : "Nenhum pedido a enviar."}>
-                  {term ? "Confira o nome ou o número digitado." : "Só vendas confirmadas, com sacas ainda não colocadas em carga, aparecem aqui."}
+                <EmptyState title={term || regionFilter ? "Nenhum pedido encontrado." : "Nenhum pedido a enviar."}>
+                  {term || regionFilter ? "Confira o que foi digitado ou escolha outra região." : "Só vendas confirmadas, com sacas ainda não colocadas em carga, aparecem aqui."}
                 </EmptyState>
               ) : (
                 <ul className="load-candidates">
@@ -372,7 +392,7 @@ export function LoadEditor({ initial, vehicles, pallet, onChange, onClose }: Loa
                         <div>
                           <strong>#{order.quoteNumber} · {order.customerName}</strong>
                           <span>
-                            {formatNumber(bags)} sacas, {formatKg(weight)} a enviar
+                            {regionLabel(order.region)} · {formatNumber(bags)} sacas, {formatKg(weight)} a enviar
                             {partial ? " (parte já está em outra carga)" : ""}
                             {order.approvedAt ? ` · aprovado em ${formatDate(order.approvedAt)}` : ""}
                           </span>

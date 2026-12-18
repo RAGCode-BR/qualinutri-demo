@@ -9,6 +9,8 @@ import { listLocalImports, listLocalParties, type ImportEntry } from "../registr
 import { isCustomer, type TgaParty } from "../registrations/tga";
 import { prepareCloudWorkspace } from "../store/db";
 import { SEED_VERSION, STORAGE_KEY } from "../store/format";
+import { today } from "../store/ids";
+import { buildSeed } from "../seed";
 import { readLocal } from "../transfer/backup";
 import type { DemoTables, Row } from "../store/types";
 import { archive, sendCustomers, sendImport, sendParties, type CustomerToSend } from "./parties";
@@ -61,8 +63,10 @@ export async function findDeviceData(): Promise<DeviceData | null> {
   const stored = JSON.parse(local[STORAGE_KEY] ?? "null") as { version?: number; cleaned?: boolean; tables?: DemoTables } | null;
   if (stored?.tables && stored.version !== SEED_VERSION) throw new CloudError("Os dados deste aparelho são de uma versão diferente do sistema. Fale com o suporte antes de continuar: nada foi alterado.");
   const tables = stored?.tables;
-  // Na demonstração, só os clientes importados são reais; os demais são exemplos.
-  const own = (tables?.customers ?? []).filter((customer) => stored?.cleaned || isImported(customer.id));
+  // Na demonstração, os exemplos são os clientes gerados pelo sistema (sempre com os mesmos ids);
+  // os importados e os cadastrados à mão neste aparelho são reais.
+  const examples = stored?.cleaned ? new Set<string>() : new Set(buildSeed(today()).customers.map((customer) => customer.id));
+  const own = (tables?.customers ?? []).filter((customer) => !examples.has(customer.id));
   const rows = new Map<string, Row<"customers">>(parties.filter(isCustomer).map((party) => [party.id, partyCustomer(party)]));
   for (const customer of own) rows.set(customer.id, { ...emptyCustomerBlocks, ...customer });
   if (!rows.size && !parties.length && !(stored?.cleaned && (tables?.quotes.length || tables?.payables.length || tables?.erp.receipts?.length))) return null;

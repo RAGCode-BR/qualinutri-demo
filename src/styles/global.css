@@ -2068,8 +2068,32 @@ tbody tr.is-editing:hover {
   flex-shrink: 0;
 }
 
+.load-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 12px;
+}
+
+.load-filters > .field {
+  margin-top: 0;
+}
+
 .load-search {
+  flex: 1 1 260px;
   max-width: 420px;
+}
+
+.load-region-filter {
+  flex: 0 1 240px;
+}
+
+.load-stop-region {
+  display: block;
+  color: var(--ink-2);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .load-stops {
@@ -2613,6 +2637,10 @@ input.load-quantity {
 }
 
 /* ---------- Romaneio de carga (PDF) ---------- */
+
+.load-doc-facts .load-doc-wide {
+  grid-column: 1 / -1;
+}
 
 .load-doc-facts {
   display: grid;
