@@ -28,3 +28,16 @@ test("redireciona CommercialDataProvider", () => {
   const withProvider = (p: string) => p === "/p/src/demo/app/CommercialDataProvider.tsx";
   expect(resolveTwin("/p/src/app/CommercialDataProvider.tsx", "/p/src/app/AuthGate.tsx", root, withProvider)).toBe("/p/src/demo/app/CommercialDataProvider.tsx");
 });
+
+test("modo nuvem: conexão, usuários e senhas são os de verdade; o resto continua na demonstração", () => {
+  const all = () => true;
+  for (const name of ["services/profileService", "services/adminUserService", "services/adminPasswordService", "services/passwordService", "lib/supabase"]) {
+    expect(resolveTwin(`/p/src/${name}.ts`, "/p/src/x.ts", root, all, true)).toBeNull();
+    expect(resolveTwin(`/p/src/${name}.ts`, "/p/src/x.ts", root, all)).toBe(`/p/src/demo/${name}.ts`);
+  }
+  expect(resolveTwin("/p/src/services/quoteService.ts", "/p/src/x.ts", root, all, true)).toBe("/p/src/demo/services/quoteService.ts");
+});
+test("fora do modo nuvem, nem os serviços da demonstração alcançam a conexão", () => {
+  expect(resolveTwin("/p/src/lib/supabase.ts", "/p/src/demo/cloud/registrations.ts", root, has)).toBe("/p/src/demo/lib/supabase.ts");
+  expect(resolveTwin("/p/src/lib/supabase.ts", "/p/src/demo/cloud/registrations.ts", root, has, true)).toBeNull();
+});

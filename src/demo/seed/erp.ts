@@ -134,7 +134,6 @@ export function buildErp({ rng, today, tables }: { rng: Rng; today: Date; tables
 
   const approvals = [
     { kind: "cadastro" as const, title: "Novo cliente: Agropecuária Três Marias Ltda", detail: "Cadastro enviado por Carla Mendes com ficha, contrato social e IE anexados.", requestedBy: "Carla Mendes" },
-    { kind: "credito" as const, title: "Liberar crédito acima do limite: Fazenda Santa Luzia", detail: "Pedido de R$ 84 mil; limite atual R$ 60 mil; score 78.", requestedBy: "Rafael Prado" },
     { kind: "conserto" as const, title: "Conserto do Graneleiro 02 · 15 t", detail: "Vazamento de óleo no cárter. Menor orçamento: Auto Diesel Juruena.", requestedBy: "Waldir Nunes" },
     { kind: "cadastro" as const, title: "Atualizar IE: Comercial Rural Rio Bonito", detail: "IE reativada no SINTEGRA; comprovante anexado.", requestedBy: "Ana (administrativo)" },
   ].map((item, index) => ({ ...item, id: seededId(rng), date: isoDateTime(addDays(today, -index)), status: "pendente" as const, decidedBy: null, ref: item.kind === "conserto" ? fleetRequests[0].id : null }));

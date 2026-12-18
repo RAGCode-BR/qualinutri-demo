@@ -82,5 +82,8 @@ O workflow `.github/workflows/pages.yml` publica a branch `main` em
 https://ragcode-br.github.io/qualinutri-demo/.
 O build usa a base `/qualinutri-demo/`, executa os testes e verifica que o
 catálogo comercial de referência não está no JavaScript público.
-A demonstração usa dados fictícios e persistência local do navegador; não
-é necessário configurar credenciais do Supabase no GitHub.
+A versão publicada exige login e guarda o cadastro de clientes no Supabase
+(`VITE_CLOUD_WORKSPACE=1`, com o endereço e a chave pública no próprio
+workflow). As demais áreas ainda ficam no navegador de cada aparelho. Para
+desligar o login, troque essas variáveis por `VITE_CLEAN_WORKSPACE: "1"`; o
+argumento `--cloud-workspace` do passo de verificação deve sair.

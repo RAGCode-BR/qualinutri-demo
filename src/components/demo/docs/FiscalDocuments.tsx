@@ -1,8 +1,10 @@
 import logoUrl from "../../../assets/qualinutri-logo-green.svg";
 import type { DemoTables } from "../../../demo/store/types";
-import { customerIe } from "../../../demo/erp/ie";
+import { saleTermsText } from "../../../domain/quotes/saleTerms";
+import { saleIe } from "../../../demo/erp/ie";
 import type { Invoice, Mdfe } from "../../../demo/erp/types";
 import { formatCurrency, formatNumber } from "../../../utils/formatters";
+import { MAIN_PLACE, placeId } from "../../../domain/customers/stateRegistration";
 import { cityLine, deliveryPlace, readAddress, readDeliveries, streetLine } from "../../../domain/customers/addresses";
 
 function accessKey(seed: number) {
@@ -25,9 +27,10 @@ export function DanfeDocument({ tables, invoice }: { tables: DemoTables; invoice
   const items = tables.quote_items.filter((item) => item.quote_id === invoice.quoteId).sort((a, b) => a.display_order - b.display_order);
   const quote = tables.quotes.find((item) => item.id === invoice.quoteId);
   const customer = tables.customers.find((item) => item.id === invoice.customerId);
-  const ie = customerIe(tables, invoice.customerId);
+  const ie = saleIe(tables, quote);
+  const terms = saleTermsText(quote);
   const address = readAddress(customer?.address);
-  const delivery = deliveryPlace(customer);
+  const delivery = deliveryPlace(customer, quote?.delivery_place);
   const deliveryLine = [delivery.name, streetLine(delivery), delivery.district, cityLine(delivery)].filter(Boolean).join(" · ");
   const key = accessKey(invoice.number);
   return (
@@ -44,7 +47,7 @@ export function DanfeDocument({ tables, invoice }: { tables: DemoTables; invoice
         <div><span>CPF/CNPJ</span><strong>{customer?.document ?? "—"}</strong></div>
         <div><span>Inscrição estadual</span><strong>{ie ? `${ie.ie} (${ie.status})` : "Isento"}</strong></div>
         <div><span>Endereço</span><strong>{[streetLine(address), address.district, cityLine(address), address.postal_code && `CEP ${address.postal_code}`].filter(Boolean).join(" · ") || "—"}</strong></div>
-        {readDeliveries(customer?.delivery_addresses).length > 0 && <div><span>Local de entrega</span><strong>{deliveryLine}</strong></div>}
+        {(placeId(quote?.delivery_place) ?? (readDeliveries(customer?.delivery_addresses).length ? "" : MAIN_PLACE)) !== MAIN_PLACE && <div><span>Local de entrega</span><strong>{deliveryLine}</strong></div>}
         <div><span>Data de emissão</span><strong>{new Date(invoice.date).toLocaleDateString("pt-BR")}</strong></div>
       </section>
       <section className="fiscal-box fiscal-grid is-five">
@@ -53,8 +56,10 @@ export function DanfeDocument({ tables, invoice }: { tables: DemoTables; invoice
         <div><span>Valor ICMS</span><strong>{formatCurrency(0)}</strong></div>
         <div><span>Valor dos produtos</span><strong>{formatCurrency(quote?.product_subtotal ?? invoice.value)}</strong></div>
         <div><span>Valor do frete</span><strong>{formatCurrency((quote?.freight_total ?? 0) + (quote?.handling_total ?? 0))}</strong></div>
+        {terms.expense > 0 && <div><span>Outras despesas</span><strong>{formatCurrency(terms.expense)}</strong></div>}
         <div><span>Valor total da nota</span><strong>{formatCurrency(invoice.value)}</strong></div>
       </section>
+      {terms.freightPayer && <section className="fiscal-box"><h3>Transporte</h3><p>Frete por conta de: {terms.freightPayer}</p></section>}
       <section className="fiscal-box">
         <h3>Dados dos produtos</h3>
         <table className="fiscal-items">

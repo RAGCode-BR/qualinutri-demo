@@ -54,11 +54,21 @@ test("subscribe é avisado a cada write", async () => {
   expect(spy).toHaveBeenCalledTimes(1);
 });
 
-test("retira o desconto de exemplo também dos dados já gravados e mantém os demais pedidos", async () => {
+test("retira os pedidos de exemplo de desconto e crédito também dos dados já gravados e mantém os demais", async () => {
   const db = await loadDb();
-  const initial = db.read().erp.approvals;
-  expect(initial.some((item) => item.kind === "desconto")).toBe(false);
-  const titles = initial.map((item) => item.title);
-  db.write((t) => { t.erp.approvals.unshift({ ...t.erp.approvals[0], id: "old-example", kind: "desconto", title: "Desconto de R$ 1,00 para arredondar o pedido #1131" }); });
-  expect((await loadDb()).read().erp.approvals.map((item) => item.title)).toEqual(titles);
+  const titles = db.read().erp.approvals.map((item) => item.title);
+  const retired = ["Desconto de R$ 1,00 para arredondar o pedido #1131", "Liberar crédito acima do limite: Fazenda Santa Luzia"];
+  expect(titles.filter((title) => retired.includes(title))).toEqual([]);
+  expect(titles).toHaveLength(3);
+  const kept = "Revisar crédito: Cliente Exemplo";
+  db.write((t) => { for (const title of [...retired, kept]) t.erp.approvals.unshift({ ...t.erp.approvals[0], id: title, kind: "credito", title }); });
+  expect((await loadDb()).read().erp.approvals.map((item) => item.title)).toEqual([kept, ...titles]);
+});
+
+test("locais de entrega já gravados passam a valer como propriedade nas visitas", async () => {
+  const db = await loadDb();
+  const customerId = db.read().customers[0].id;
+  db.write((t) => { t.customers[0].delivery_addresses = [{ id: "entrega-antiga", name: "Sítio Antigo", city: "Juara", state: "MT" }]; });
+  const rows = (await loadDb()).read().customer_properties.filter((item) => item.delivery_address_id === "entrega-antiga");
+  expect(rows).toMatchObject([{ customer_id: customerId, name: "Sítio Antigo", city: "Juara", state: "MT", active: true }]);
 });

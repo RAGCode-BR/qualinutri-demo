@@ -1,4 +1,5 @@
 import type { QuoteSnapshot } from "../../types/quote";
+import { saleTermsColumns } from "./saleTerms";
 
 export function mapQuoteSnapshotToPayload(snapshot: QuoteSnapshot) {
   const quote = {
@@ -28,6 +29,8 @@ export function mapQuoteSnapshotToPayload(snapshot: QuoteSnapshot) {
     payment_mode: snapshot.paymentMode,
     sale_discount: snapshot.saleDiscount ? { mode: snapshot.saleDiscount.mode, value: snapshot.saleDiscount.value, line_name: snapshot.saleDiscount.lineName ?? null } : null,
     discount_authorization_id: snapshot.discountAuthorizationId ?? null,
+    delivery_place: snapshot.deliveryPlace ?? null,
+    ...saleTermsColumns(snapshot.terms),
   };
   const items = snapshot.items.map((item) => ({
     display_order: item.displayOrder,

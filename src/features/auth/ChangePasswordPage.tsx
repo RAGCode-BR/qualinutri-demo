@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../../app/AuthProvider";
 import { changeInitialPassword } from "../../services/passwordService";
 import { AuthLayout } from "../../layouts/AuthLayout";
+import { PasswordInput } from "./PasswordInput";
 
 export function ChangePasswordPage() {
   const { profile, refreshProfile, signOut } = useAuth();
@@ -36,12 +37,12 @@ export function ChangePasswordPage() {
       <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="newPassword">Nova senha</label>
-          <input id="newPassword" type="password" required minLength={6} autoComplete="new-password" aria-describedby="newPasswordHint" value={password} onChange={(event) => setPassword(event.target.value)} />
+          <PasswordInput id="newPassword" required minLength={6} autoComplete="new-password" aria-describedby="newPasswordHint" value={password} onChange={(event) => setPassword(event.target.value)} />
           <p className="field-hint" id="newPasswordHint">Mínimo de 6 caracteres.</p>
         </div>
         <div className="field">
           <label htmlFor="confirmPassword">Confirmar nova senha</label>
-          <input id="confirmPassword" type="password" required minLength={6} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+          <PasswordInput id="confirmPassword" required minLength={6} autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
         </div>
         <button type="submit" className="primary-button auth-submit" disabled={saving}>{saving ? "Salvando…" : "Salvar nova senha"}</button>
       </form>

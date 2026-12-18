@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, LogOut, RotateCcw } from "lucide-react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { useAuth } from "../app/AuthProvider";
 import { useDemoSession } from "../demo/app/AuthProvider";
+import { cloudWorkspaceEnabled } from "../demo/store/mode";
 import type { ProfileRole } from "../types/auth";
 
 const roleLabels: Record<ProfileRole, string> = { administrador: "Administrador", comercial: "Comercial", consulta: "Consulta" };
@@ -12,6 +14,7 @@ function initials(name: string) {
 
 export function UserMenu() {
   const { profile, switchRole, resetData } = useDemoSession();
+  const { signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -36,7 +39,10 @@ export function UserMenu() {
       </button>
       {open && (
         <div className="user-menu-panel glass" role="menu">
-          <p className="user-menu-heading">Ver o sistema como</p>
+          {cloudWorkspaceEnabled ? <button type="button" role="menuitem" onClick={() => { setOpen(false); void signOut(); }}>
+            <span>Sair</span>
+            <LogOut size={16} aria-hidden="true" />
+          </button> : <><p className="user-menu-heading">Ver o sistema como</p>
           {(Object.keys(roleLabels) as ProfileRole[]).map((role) => (
             <button key={role} type="button" role="menuitemradio" aria-checked={profile.role === role} onClick={() => { switchRole(role); setOpen(false); }}>
               <span>{roleLabels[role]}</span>
@@ -47,7 +53,7 @@ export function UserMenu() {
           <button type="button" role="menuitem" onClick={() => { setOpen(false); setConfirmReset(true); }}>
             <span>Restaurar dados de exemplo</span>
             <RotateCcw size={16} aria-hidden="true" />
-          </button>
+          </button></>}
         </div>
       )}
       {confirmReset && (

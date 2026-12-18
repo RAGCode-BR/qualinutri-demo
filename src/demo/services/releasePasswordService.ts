@@ -10,21 +10,18 @@ import {
   type ReleaseTerms,
 } from "../../domain/quotes/saleDiscount";
 import type { QuoteSnapshot } from "../../types/quote";
+import * as cloud from "../../services/releasePasswordService";
 import { getDemoViewer } from "../app/session";
+import { refreshAfterSave } from "../cloud/registrations";
 import { DEMO_ADMIN_ID } from "../seed/people";
 import { db, simulateLatency } from "../store/db";
 import { newId } from "../store/ids";
-import { cleanWorkspaceEnabled } from "../store/mode";
+import { cleanWorkspaceEnabled, cloudWorkspaceEnabled } from "../store/mode";
 import type { DemoTables, DemoUser } from "../store/types";
 import { openCreditRelease } from "./customerCreditService";
 import { nowIso } from "./common";
 
-export class DiscountReleaseError extends Error {
-  constructor(message = "Não foi possível liberar o desconto.") {
-    super(message);
-    this.name = "DiscountReleaseError";
-  }
-}
+export const DiscountReleaseError = cloud.DiscountReleaseError;
 
 /** Senha de liberação da demonstração, até o administrador cadastrar a dele. */
 export const DEMO_RELEASE_PASSWORD = "1234";
@@ -43,6 +40,7 @@ async function hash(adminId: string, password: string) {
 
 /** Administradores ativos; só quem tem senha de liberação pode liberar. */
 export async function listReleaseAdmins(): Promise<ReleaseAdmin[]> {
+  if (cloudWorkspaceEnabled) return cloud.listReleaseAdmins();
   return simulateLatency(() => {
     const tables = db.read();
     return tables.profiles
@@ -62,12 +60,14 @@ export async function listReleaseAdmins(): Promise<ReleaseAdmin[]> {
 
 /** O administrador logado já cadastrou a senha de liberação dele. */
 export async function hasOwnReleasePassword(): Promise<boolean> {
+  if (cloudWorkspaceEnabled) return cloud.hasOwnReleasePassword();
   const viewer = getDemoViewer();
   return simulateLatency(() => Boolean(db.read().release_passwords?.some((entry) => entry.admin_id === viewer.id)));
 }
 
 /** Cada administrador cadastra ou troca a própria senha de liberação. */
 export async function setReleasePassword(password: string): Promise<void> {
+  if (cloudWorkspaceEnabled) return cloud.setReleasePassword(password);
   const viewer = getDemoViewer();
   if (viewer.role !== "administrador") throw new DiscountReleaseError("Só administradores têm senha de liberação.");
   const problem = releasePasswordProblem(password);
@@ -122,6 +122,12 @@ async function checkReleasePassword(adminId: string, password: string): Promise<
 
 /** Confere a senha do administrador e grava a liberação para os valores desta venda. */
 export async function authorizeDiscount(input: { adminId: string; password: string; terms: ReleaseTerms }): Promise<DiscountAuthorization> {
+  if (cloudWorkspaceEnabled) {
+    const released = await cloud.authorizeDiscount(input);
+    // As vendas ainda são gravadas neste aparelho e conferem a liberação aqui.
+    db.write((current) => { (current.discount_authorizations ??= []).push(released); });
+    return released;
+  }
   const admin = await checkReleasePassword(input.adminId, input.password);
   const authorization: DiscountAuthorization = {
     id: newId(),
@@ -141,6 +147,11 @@ export async function authorizeDiscount(input: { adminId: string; password: stri
  * administrador: o mesmo que "Liberar uma venda", em nome de quem digitou a senha.
  */
 export async function releaseCreditWithPassword(input: { customerId: string; adminId: string; password: string }): Promise<{ adminName: string }> {
+  if (cloudWorkspaceEnabled) {
+    const released = await cloud.releaseCreditWithPassword(input);
+    await refreshAfterSave();
+    return released;
+  }
   const admin = await checkReleasePassword(input.adminId, input.password);
   if (!db.read().customers.some((customer) => customer.id === input.customerId)) throw new DiscountReleaseError("Cliente não encontrado.");
   db.write((tables) => openCreditRelease(tables, input.customerId, admin.id));

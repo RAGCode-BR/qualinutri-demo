@@ -1,3 +1,4 @@
+import { giveActiveIe } from "./activeIe";
 import { beforeEach, expect, test, vi } from "vitest";
 import { installMemoryStorage } from "./memoryStorage";
 
@@ -47,7 +48,8 @@ test("aprovar um orçamento hoje aumenta as vendas de hoje", async () => {
   const { dashboardKpis, periodFor } = await import("../../src/demo/kpis/dashboard");
   const quotes = await import("../../src/demo/services/quoteService");
   const before = dashboardKpis(db.read(), periodFor("today", today), today).find((kpi) => kpi.id === "sales")!.value;
-  const draft = db.read().quotes.find((quote) => quote.status === "draft")!;
+  const draft = db.read().quotes.find((quote) => quote.status === "draft" && quote.customer_id)!;
+  db.write((tables) => giveActiveIe(tables, draft.customer_id!));
   await quotes.advanceQuoteStatus(draft.id, "issued");
   await quotes.advanceQuoteStatus(draft.id, "approved");
   const after = dashboardKpis(db.read(), periodFor("today", today), today).find((kpi) => kpi.id === "sales")!.value;

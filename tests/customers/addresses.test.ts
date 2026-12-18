@@ -68,3 +68,21 @@ test("grava e reabre os três tipos de endereço; salvar sem a aba não apaga", 
   expect(toAddresses(updated).deliveries).toHaveLength(1);
   await expect(service.updateCustomer(created.id, { legalName: "X", addresses: { ...addresses, billing: emptyAddress } }, created)).rejects.toThrow("Informe a rua");
 });
+
+test("local de entrega vale como propriedade na visita, sem repetir a que já existia", async () => {
+  const customers = await import("../../src/demo/services/customerService");
+  const visits = await import("../../src/demo/services/visitService");
+  const addresses = (deliveries: CustomerAddresses["deliveries"]): CustomerAddresses => ({ main: juara, billingSameAsMain: true, billing: emptyAddress, deliveries });
+  const created = await customers.createCustomer({ legalName: "Cliente Propriedades", addresses: addresses([]) });
+  await visits.saveProperty({ customerId: created.id, name: "Fazenda Modelo", city: null, state: null });
+  await visits.saveProperty({ customerId: created.id, name: "Retiro Só Visita", city: null, state: null });
+  const before = await visits.listProperties(created.id);
+
+  await customers.updateCustomer(created.id, { legalName: "Cliente Propriedades", addresses: addresses([delivery({ id: "e1", name: " fazenda modelo" }), delivery({ id: "e2", name: "Sítio Novo" }), delivery({ id: "e3", name: "" })]) }, created);
+  const after = await visits.listProperties(created.id);
+  expect(after.map((item) => item.name)).toEqual(["fazenda modelo", "Retiro Só Visita", "Sítio Novo"]);
+  expect(after[0]).toMatchObject({ id: before.find((item) => item.name === "Fazenda Modelo")?.id, delivery_address_id: "e1", city: "Juara" });
+
+  await customers.updateCustomer(created.id, { legalName: "Cliente Propriedades", addresses: addresses([delivery({ id: "e2", name: "Sítio Renomeado" })]) }, created);
+  expect((await visits.listProperties(created.id)).map((item) => item.name)).toEqual(["Retiro Só Visita", "Sítio Renomeado"]);
+});

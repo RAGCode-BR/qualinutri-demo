@@ -19,7 +19,7 @@ export type Anticipation = { id: string; bank: BankId; date: string; titles: Ant
 export type StatementLine = { id: string; bank: BankId; date: string; description: string; amount: number; matched: string | null; suggestion: string | null };
 
 export type IeStatus = "ativa" | "suspensa" | "baixada";
-export type IeRecord = { customerId: string; ie: string; status: IeStatus; checkedAt: string };
+export type IeRecord = { customerId: string; ie: string; status: IeStatus; checkedAt: string; /** Quem conferiu; ausente nos dados da demonstração. */ checkedBy?: string };
 
 export type Invoice = {
   id: string;
@@ -78,7 +78,7 @@ export type FinishedStock = { product: string; bags: number; reserved: number; l
 
 export type Approval = {
   id: string;
-  kind: "cadastro" | "desconto" | "credito" | "conserto";
+  kind: "cadastro" | "credito" | "conserto";
   title: string;
   detail: string;
   requestedBy: string;

@@ -17,6 +17,7 @@ import { shippingState } from "../loads/loadModel";
 import { canAccessTab } from "../../layouts/AppSidebar";
 import { QuotePrint } from "./QuotePrint";
 import { ReleasePasswordDialog } from "./ReleasePasswordDialog";
+import { quoteRegistration } from "../../demo/erp/ie";
 import { quoteCredit } from "../../demo/services/customerCreditService";
 import { db } from "../../demo/store/db";
 import { releaseCreditWithPassword } from "../../services/releasePasswordService";
@@ -40,6 +41,9 @@ function statusDate(quote: SavedQuoteSummary) {
   if (quote.status === "issued") return formatDate(quote.issued_at);
   return null;
 }
+
+/** Nota fiscal que o cancelamento da venda cancela junto. */
+const authorizedInvoice = (quoteId: string) => db.read().erp.invoices.find((item) => item.quoteId === quoteId && item.status === "autorizada");
 
 type Confirming = { kind: "approve" | "cancel"; quote: SavedQuoteSummary } | null;
 
@@ -163,6 +167,11 @@ export function QuotesPage() {
   async function confirmAction() {
     if (!confirming) return;
     const { kind, quote } = confirming;
+    if (kind === "approve") {
+      // Sem IE ativa não há o que liberar: avisa antes de pedir senha.
+      const { problem } = quoteRegistration(db.read(), db.read().quotes.find((item) => item.id === quote.id));
+      if (problem) throw new Error(`Venda bloqueada. ${problem} Abra a venda em Editar para resolver.`);
+    }
     // Crédito bloqueia a venda: quem não é administrador pede a senha de liberação.
     const credit = kind === "approve" && !isAdmin ? quoteCredit(db.read(), quote.id) : null;
     if (credit && credit.blocks.length > 0 && !credit.released) {
@@ -170,12 +179,15 @@ export function QuotesPage() {
       setReleasing({ quote, customerId: credit.customerId, blocks: credit.blocks });
       return;
     }
+    const invoice = kind === "cancel" ? authorizedInvoice(quote.id) : undefined;
     if (kind === "approve") await advanceQuoteStatus(quote.id, "approved");
     else await cancelQuote(quote.id);
     setConfirming(null);
-    setNotice(success(kind === "approve" ? `Venda #${quote.quote_number} confirmada.` : `Venda #${quote.quote_number} cancelada.`));
+    setNotice(success(kind === "approve" ? `Venda #${quote.quote_number} confirmada.` : `Venda #${quote.quote_number} cancelada${invoice ? `, junto com a NF-e nº ${invoice.number}` : ""}.`));
     await reload();
   }
+
+  const cancelInvoice = confirming?.kind === "cancel" ? authorizedInvoice(confirming.quote.id) : undefined;
 
   return <>
     <Notice notice={notice} />
@@ -292,7 +304,7 @@ export function QuotesPage() {
     {confirming?.kind === "cancel" && (
       <ConfirmDialog
         title={`Cancelar a venda #${confirming.quote.quote_number}?`}
-        description="O cancelamento é definitivo. O venda continua na lista como Cancelado, e você pode duplicá-lo se precisar refazer."
+        description={`O cancelamento é definitivo.${cancelInvoice ? ` A NF-e nº ${cancelInvoice.number} desta venda também será cancelada.` : ""} A venda continua na lista como cancelada, e você pode duplicá-la se precisar refazer.`}
         confirmLabel="Cancelar venda"
         cancelLabel="Voltar"
         danger

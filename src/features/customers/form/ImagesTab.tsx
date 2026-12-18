@@ -1,8 +1,9 @@
 import { Camera, FolderOpen, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { FileDropZone } from "../../../components/demo/FileDropZone";
+import { filesNotice } from "../../../demo/services/customerDocumentService";
 import { newId } from "../../../demo/store/ids";
-import { FILE_DESCRIPTION_MAX_LENGTH, FILE_KINDS, fileProblem, FILES_WARNING, isImage, type CustomerFileKind, type FileDraft } from "../../../domain/customers/files";
+import { FILE_DESCRIPTION_MAX_LENGTH, FILE_KINDS, fileProblem, isImage, type CustomerFileKind, type FileDraft } from "../../../domain/customers/files";
 import { FilePreview, FileThumb } from "../CustomerFiles";
 import { FormField } from "./FormField";
 import { WebcamCapture } from "./WebcamCapture";
@@ -97,6 +98,6 @@ export function ImagesTab({ value, onChange, saved, page, onPage, canDelete }: P
       {removed.length === 1 ? "1 arquivo será excluído" : `${removed.length} arquivos serão excluídos`} quando você salvar o cadastro.{" "}
       <button type="button" className="link-button" onClick={restore}>Desfazer</button>
     </p>}
-    <p className="muted file-warning">{FILES_WARNING}</p>
+    <p className="muted file-warning">{filesNotice}</p>
   </>;
 }

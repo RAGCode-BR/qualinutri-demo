@@ -138,6 +138,7 @@ export type Database = {
       }
       customer_credit: {
         Row: {
+          changed_at: string
           created_at: string
           customer_id: string
           limit_entry: Json | null
@@ -238,11 +239,13 @@ export type Database = {
       }
       customer_properties: {
         Row: {
+          changed_at: string
           active: boolean
           city: string | null
           created_at: string
           created_by: string | null
           customer_id: string
+          delivery_address_id: string | null
           id: string
           name: string
           notes: string | null
@@ -255,6 +258,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           customer_id: string
+          delivery_address_id?: string | null
           id?: string
           name: string
           notes?: string | null
@@ -267,6 +271,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           customer_id?: string
+          delivery_address_id?: string | null
           id?: string
           name?: string
           notes?: string | null
@@ -283,8 +288,61 @@ export type Database = {
           },
         ]
       }
+      customer_sources: {
+        Row: { customer_id: string; imported_at: string; imported_by: string | null; kept_aside: Json | null; source_id: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      registration_imports: {
+        Row: { created_by: string | null; file_name: string; id: string; imported_at: string; party_count: number }
+        Insert: { file_name: string; id: string; imported_at?: string; party_count: number }
+        Update: never
+        Relationships: []
+      }
+      registration_parties: {
+        Row: { active: boolean; city: string; code: string; company: string; created_by: string | null; district: string; document: string; email: string; id: string; imported_at: string; kind: string; name: string; phone: string; phone_secondary: string; postal_code: string; raw: string; registration: string; source_file: string; state: string; street: string; trade_name: string }
+        Insert: { active?: boolean; city?: string; code: string; company: string; district?: string; document?: string; email?: string; id: string; imported_at?: string; kind: string; name: string; phone?: string; phone_secondary?: string; postal_code?: string; raw?: string; registration?: string; source_file?: string; state?: string; street?: string; trade_name?: string }
+        Update: never
+        Relationships: []
+      }
+      customer_state_registrations: {
+        Row: {
+          changed_at: string
+          checked_by_name: string | null
+          checked_at: string
+          checked_by: string | null
+          customer_id: string
+          registration: string
+          status: string
+        }
+        Insert: {
+          checked_at?: string
+          checked_by?: string | null
+          customer_id: string
+          registration: string
+          status: string
+        }
+        Update: {
+          checked_at?: string
+          checked_by?: string | null
+          customer_id?: string
+          registration?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_state_registrations_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
+          changed_at: string
           active: boolean
           activity: string | null
           address: Json | null
@@ -1171,6 +1229,13 @@ export type Database = {
           notes: string | null
           payment_mode: string | null
           sale_discount: Json | null
+          delivery_place: Json | null
+          state_registration_snapshot: string | null
+          sale_type: string | null
+          freight_payer: string | null
+          carrier_name: string | null
+          expense_total: number
+          expense_description: string | null
           handling_rate_per_ton_snapshot: number
           handling_rate_table_id: string | null
           handling_total: number
@@ -1191,6 +1256,13 @@ export type Database = {
           notes?: string | null
           payment_mode?: string | null
           sale_discount?: Json | null
+          delivery_place?: Json | null
+          state_registration_snapshot?: string | null
+          sale_type?: string | null
+          freight_payer?: string | null
+          carrier_name?: string | null
+          expense_total?: number
+          expense_description?: string | null
           discount_authorization_id?: string | null
           anticipated_discount_percentage?: number
           anticipated_payment?: boolean
@@ -1230,6 +1302,13 @@ export type Database = {
           notes?: string | null
           payment_mode?: string | null
           sale_discount?: Json | null
+          delivery_place?: Json | null
+          state_registration_snapshot?: string | null
+          sale_type?: string | null
+          freight_payer?: string | null
+          carrier_name?: string | null
+          expense_total?: number
+          expense_description?: string | null
           discount_authorization_id?: string | null
           anticipated_discount_percentage?: number
           anticipated_payment?: boolean
@@ -1622,6 +1701,18 @@ export type Database = {
         }[]
       }
       set_release_password: { Args: { p_password: string }; Returns: undefined }
+      import_device_credit: { Args: { p_credit: Json; p_policy?: Json }; Returns: number }
+      import_device_customers: {
+        Args: { p_customers: Json }
+        Returns: { source_id: string; customer_id: string | null; code: string | null; created: boolean; kept_aside: boolean; problem: string | null }[]
+      }
+      import_device_file: { Args: { p_source: string; p_file: Json }; Returns: { id: string; storage_path: string }[] }
+      list_customer_credit: { Args: { p_since?: string }; Returns: Database["public"]["Tables"]["customer_credit"]["Row"][] }
+      list_team: { Args: never; Returns: { id: string; name: string; role: string; active: boolean }[] }
+      set_state_registration_status: {
+        Args: { p_customer: string; p_registration: string; p_status: string }
+        Returns: undefined
+      }
       release_sale_credit: {
         Args: { p_customer: string; p_admin: string; p_password: string }
         Returns: Json

@@ -23,6 +23,8 @@ export type CurrentCalculationOptions = {
   freight: FreightSelection;
   handlingEnabled: boolean;
   handlingRatePerTon: number;
+  /** Despesa extra da venda inteira: soma no total, sem entrar no preço dos itens. */
+  expense?: number;
 };
 
 export function shouldShowAccumulationWarning(
@@ -82,6 +84,8 @@ export function calculateCurrentOrder(
     };
   });
 
+  const expenseTotal = items.length ? Math.max(0, options.expense ?? 0) : 0;
+
   return {
     items: calculatedItems,
     productCount: items.length,
@@ -91,8 +95,9 @@ export function calculateCurrentOrder(
     freightTotal,
     handlingTotal,
     economyTotal,
+    expenseTotal,
     averageHandlingPerBag: totalQuantity > 0 ? handlingTotal / totalQuantity : 0,
-    grandTotal: productSubtotal + freightTotal + handlingTotal,
+    grandTotal: productSubtotal + freightTotal + handlingTotal + expenseTotal,
     notes: [...notes],
     showAccumulationWarning: shouldShowAccumulationWarning(items, options.anticipatedPayment),
   };

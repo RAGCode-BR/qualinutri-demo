@@ -1,3 +1,4 @@
+import { giveActiveIe } from "../demo/activeIe";
 import { beforeEach, expect, test, vi } from "vitest";
 import { emptySalesLinks, paymentText, salesLinkColumns, salesLinkProblems, toSalesLinks, type CustomerSalesLinks } from "../../src/domain/customers/salesLinks";
 import type { QuoteSnapshot } from "../../src/types/quote";
@@ -34,6 +35,7 @@ test("a venda sai no nome do vendedor fixo e não muda quando o cliente troca de
   const { isoDate, today } = await import("../../src/demo/store/ids");
   const [first, second] = db.read().profiles.filter((user) => user.active && user.role === "comercial");
   const customer = await customers.createCustomer({ legalName: "Cliente Vendedor", salesLinks: links({ seller_id: first.id, second_seller_id: second.id }) });
+  db.write((tables) => giveActiveIe(tables, customer.id));
   const item = db.read().quote_items[0];
   const snapshot: QuoteSnapshot = {
     status: "approved", calculationVersion: "teste", customerId: customer.id, customerName: "Cliente Vendedor", customerDocument: null,

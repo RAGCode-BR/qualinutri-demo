@@ -1,6 +1,8 @@
+import { cloudWorkspaceEnabled } from "../store/mode";
+import * as cloud from "../cloud/parties";
 import type { TgaParty, TgaPreview } from "./tga";
 
-type ImportEntry = { id: string; fileName: string; importedAt: string; count: number; file: Blob };
+export type ImportEntry = { id: string; fileName: string; importedAt: string; count: number; file: Blob };
 const databaseName = "qualinutri-registrations-v1";
 export { open as openRegistrationDatabase };
 function open(): Promise<IDBDatabase> {
@@ -16,6 +18,10 @@ function open(): Promise<IDBDatabase> {
   });
 }
 export async function listParties(): Promise<TgaParty[]> {
+  return cloudWorkspaceEnabled ? cloud.listParties() : listLocalParties();
+}
+/** Cadastros importados guardados neste navegador. */
+export async function listLocalParties(): Promise<TgaParty[]> {
   // Unit tests and non-browser runtimes have no imported directory.
   if (typeof indexedDB === "undefined") return [];
   const database = await open();
@@ -27,15 +33,22 @@ export async function listParties(): Promise<TgaParty[]> {
   });
 }
 export async function listImports(): Promise<Omit<ImportEntry, "file">[]> {
+  if (cloudWorkspaceEnabled) return cloud.listImports();
+  return (await listLocalImports()).map(({ file: _file, ...meta }) => meta);
+}
+/** Arquivos originais guardados neste navegador. */
+export async function listLocalImports(): Promise<ImportEntry[]> {
+  if (typeof indexedDB === "undefined") return [];
   const database = await open();
   return new Promise((resolve, reject) => {
     const tx = database.transaction("imports", "readonly");
     const request = tx.objectStore("imports").getAll();
-    tx.oncomplete = () => { database.close(); resolve((request.result as ImportEntry[]).map(({ file: _file, ...meta }) => meta)); };
+    tx.oncomplete = () => { database.close(); resolve(request.result as ImportEntry[]); };
     tx.onerror = () => { database.close(); reject(new Error("Falha ao ler o histórico de importações.")); };
   });
 }
 export async function importParties(preview: TgaPreview, file: File, hash: string): Promise<{ added: number; skipped: number }> {
+  if (cloudWorkspaceEnabled) return cloud.importParties(preview.parties, file, hash);
   const database = await open();
   return new Promise((resolve, reject) => {
     const tx = database.transaction(["parties", "imports"], "readwrite");
@@ -66,7 +79,8 @@ export async function saveParty(party: TgaParty): Promise<void> {
     tx.onabort = () => { database.close(); reject(new Error("Não foi possível salvar o cadastro.")); };
   });
 }
-export async function originalImport(id: string): Promise<ImportEntry> {
+export async function originalImport(id: string): Promise<Pick<ImportEntry, "fileName" | "file">> {
+  if (cloudWorkspaceEnabled) return cloud.originalImport(id);
   const database = await open();
   return new Promise((resolve, reject) => {
     const tx = database.transaction("imports", "readonly"), request = tx.objectStore("imports").get(id);

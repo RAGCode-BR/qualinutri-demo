@@ -1,6 +1,7 @@
 import type { ProfileRole, UserProfile } from "../../types/auth";
 import { db } from "../store/db";
 import { DEMO_ADMIN_ID } from "../seed/people";
+import { cloudWorkspaceEnabled } from "../store/mode";
 
 const ROLE_KEY = "qualinutri-demo:role";
 const listeners = new Set<() => void>();
@@ -15,8 +16,17 @@ function readRole(): ProfileRole {
 
 let role: ProfileRole = readRole();
 
+/** Modo nuvem: quem entrou com login e senha. */
+let cloudViewer: UserProfile | null = null;
+const NOBODY: UserProfile = { id: "", login: "", displayName: null, role: "consulta", active: false, mustChangePassword: false };
+
+export function setCloudViewer(profile: UserProfile | null) {
+  cloudViewer = profile;
+}
+
 /** Perfil "logado" na demonstração: um usuário fictício de cada papel. */
 export function getDemoViewer(): UserProfile {
+  if (cloudWorkspaceEnabled) return cloudViewer ?? NOBODY;
   const users = db.read().profiles;
   const user = role === "administrador"
     ? users.find((item) => item.id === DEMO_ADMIN_ID)

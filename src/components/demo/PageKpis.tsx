@@ -1,3 +1,4 @@
+import { cloudWorkspaceEnabled } from "../../demo/store/mode";
 import { useEffect, useMemo, useState } from "react";
 import { listCustomers, type CustomerSummary } from "../../services/customerService";
 import { ArrowUpRight } from "lucide-react";
@@ -35,7 +36,7 @@ export function PageKpis({ tab }: { tab: TabId }) {
   const kpis = useMemo(() => {
     // A data da importação não é a data de cadastro no TGA. Sem histórico de
     // vendas, também não é possível afirmar que o cliente ficou 90 dias sem comprar.
-    if (tab === "customers" && customers?.some(row => row.id.startsWith("tga:"))) return [{
+    if (tab === "customers" && customers?.some(row => row.id.startsWith("tga:") || (cloudWorkspaceEnabled && row.legacy_code))) return [{
       id: "active", label: "Clientes disponíveis", value: customers.length, format: "number" as const,
       caption: "Situação cadastral não conferida",
       selection: { title: "Clientes disponíveis no sistema", columns: [{ key: "name", label: "Cliente" }, { key: "document", label: "CPF/CNPJ" }, { key: "phone", label: "Telefone" }],

@@ -1903,6 +1903,56 @@ tbody tr.is-editing:hover {
   margin-top: 24px;
 }
 
+.auth-help {
+  margin-top: 16px;
+}
+
+.password-input {
+  position: relative;
+}
+
+.password-input input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.password-input button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  width: 44px;
+  height: 100%;
+  padding: 0;
+  color: var(--ink-2);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  place-items: center;
+}
+
+.password-input button:focus-visible {
+  outline: 2px solid var(--green-700);
+  outline-offset: -4px;
+}
+
+.cloud-progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--green-700);
+}
+
+.cloud-summary {
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  margin: 0 0 16px;
+  padding-left: 18px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 .auth-success,
 .auth-error {
   padding: 10px 12px;
@@ -3516,6 +3566,24 @@ textarea {
   font-size: 13px;
 }
 
+.sale-notes {
+  margin-top: 12px;
+}
+
+.sale-notes h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.sale-notes h3 span {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.sale-notes .customer-notes-box {
+  margin: 6px 0;
+}
+
 .customer-reminder {
   padding: 10px 14px;
   margin: 12px 0 0;
@@ -3556,6 +3624,47 @@ textarea {
 
 .sale-credit p {
   margin: 0;
+}
+
+.sale-registration {
+  margin-top: 12px;
+}
+
+.ie-situation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-top: 8px;
+}
+
+.ie-situation p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.ie-situation .is-good {
+  color: var(--green-700, #13582d);
+}
+
+.ie-situation .is-bad {
+  color: var(--danger);
+}
+
+.ie-options {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 12px 0;
+  border: 0;
+}
+
+.ie-options label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
 }
 
 .credit-release {

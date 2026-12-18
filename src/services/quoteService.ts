@@ -1,3 +1,4 @@
+import { readSaleTerms, toSaleTerms } from "../domain/quotes/saleTerms";
 import { supabase } from "../lib/supabase";
 import { mapQuoteSnapshotToPayload } from "../domain/quotes/mapQuoteSnapshotToPayload";
 import type { Database, Json } from "../types/database.types";
@@ -181,6 +182,8 @@ export async function duplicateQuote(id: string) {
     grandTotal: Number(quote.grand_total),
     notes: quote.notes,
     paymentMode: quote.payment_mode === "installments" || quote.payment_mode === "single" ? quote.payment_mode : null,
+    deliveryPlace: quote.delivery_place,
+    terms: toSaleTerms(readSaleTerms(quote)),
     items: items.map(itemRowToSnapshot),
   });
 }

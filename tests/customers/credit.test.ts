@@ -1,3 +1,4 @@
+import { giveActiveIe } from "../demo/activeIe";
 import { beforeEach, expect, test, vi } from "vitest";
 import { creditBlocks, creditProblems, creditTerms, currentConcept, emptyCredit, nextReview, toCredit, type CustomerCredit } from "../../src/domain/customers/credit";
 import type { Row } from "../../src/demo/store/types";
@@ -77,6 +78,7 @@ async function setup() {
   const quotes = await import("../../src/demo/services/quoteService");
   const { setDemoRole } = await import("../../src/demo/app/session");
   const customer = await customers.createCustomer({ legalName: "Cliente Crédito" });
+  db.write((tables) => giveActiveIe(tables, customer.id));
   const productId = db.read().quote_items[0].product_id;
   return { db, service, quotes, setDemoRole, id: customer.id, sale: (paymentTerm: string) => snapshot(customer.id, paymentTerm, productId) };
 }

@@ -203,7 +203,7 @@ export function CustomerFormDialog({ customer, onClose, onSaved }: CustomerFormD
         addresses: { ...addresses, main: withCityCode(addresses.main), billing: withCityCode(addresses.billing), deliveries: addresses.deliveries.map(withCityCode) },
       };
       if (customer) {
-        await updateCustomer(customer.id, payload, { document: customer.document, phone: customer.phone });
+        await updateCustomer(customer.id, payload, { document: customer.document, phone: customer.phone, updated_at: customer.updated_at });
         if (canCredit) await saveCustomerCredit(customer.id, credit);
         onSaved(`${form.legalName.trim()} foi atualizado.${await saveFiles(customer.id)}`);
       } else {

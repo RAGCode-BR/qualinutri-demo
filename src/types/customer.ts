@@ -33,4 +33,6 @@ export type QuoteCustomerSnapshot = {
   id: string;
   name: string;
   document: string | null;
+  /** Local de entrega da venda; ausente, o padrão do cadastro. */
+  placeId?: string | null;
 };

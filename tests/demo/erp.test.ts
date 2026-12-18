@@ -41,6 +41,21 @@ test("NF-e é bloqueada quando a inscrição estadual está irregular", async ()
   expect(invoice.status).toBe("autorizada");
 });
 
+test("cancelar a venda cancela só a NF-e dela", async () => {
+  const { db } = await import("../../src/demo/store/db");
+  const { emitInvoice } = await import("../../src/demo/erp/service");
+  const { cancelQuote } = await import("../../src/demo/services/quoteService");
+  const tables = db.read();
+  const inLoad = new Set(tables.load_items.map((item) => item.quote_id));
+  const regular = (customerId: string | null) => !tables.erp.ie.some((item) => item.customerId === customerId && item.status !== "ativa");
+  const quote = tables.quotes.find((item) => item.status === "approved" && !inLoad.has(item.id) && regular(item.customer_id) && !tables.erp.invoices.some((invoice) => invoice.quoteId === item.id))!;
+  const invoice = await emitInvoice(quote.id);
+  const others = tables.erp.invoices.filter((item) => item.id !== invoice.id).map((item) => item.status);
+  await cancelQuote(quote.id);
+  expect(db.read().erp.invoices.find((item) => item.id === invoice.id)?.status).toBe("cancelada");
+  expect(db.read().erp.invoices.filter((item) => item.id !== invoice.id).map((item) => item.status)).toEqual(others);
+});
+
 test("score fica vermelho com 5 dias de atraso", async () => {
   const { db } = await import("../../src/demo/store/db");
   const { customerScore } = await import("../../src/demo/erp/finance");

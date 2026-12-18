@@ -154,7 +154,7 @@ export function App() {
     document.querySelector<HTMLButtonElement>("#app-sidebar nav [aria-current='page'], #app-sidebar nav button")?.focus();
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") closeMenu(); };
     // Se a tela crescer até o menu fixo aparecer, o menu móvel não pode ficar "aberto" travando a página.
-    const wide = window.matchMedia("(min-width: 961px)");
+    const wide = window.matchMedia("(min-width: 1280px)");
     const closeOnWide = () => { if (wide.matches) setMenuOpen(false); };
     window.addEventListener("keydown", closeOnEscape);
     wide.addEventListener("change", closeOnWide);

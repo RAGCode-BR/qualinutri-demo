@@ -1,4 +1,5 @@
 import { useNavigate } from "../../app/NavigationContext";
+import { useDemoVersion } from "../../demo/app/useDemoTables";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
@@ -65,7 +66,9 @@ export function CustomersPage() {
     }
   }
 
-  useEffect(() => { void reload(); }, [showInactive]);
+  // Também quando chega a novidade de outro aparelho.
+  const version = useDemoVersion();
+  useEffect(() => { void reload(); }, [showInactive, version]);
 
   /** A lista traz só o resumo; a ficha e a edição buscam o cadastro completo. */
   async function openFull(customer: CustomerSummary, then: (full: Customer) => void) {

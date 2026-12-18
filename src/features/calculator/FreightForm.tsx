@@ -1,13 +1,14 @@
 import type { LoadType } from "../../domain";
 import type { CalculatorController } from "./useCalculator";
 import { Select } from "../../components/Select";
+import { FREIGHT_PAYERS, SALE_TERM_MAX_LENGTH, usesCarrier, type FreightPayer } from "../../domain/quotes/saleTerms";
 
 type FreightFormProps = {
   controller: CalculatorController;
 };
 
 export function FreightForm({ controller }: FreightFormProps) {
-  const { freightForm } = controller;
+  const { freightForm, termsForm } = controller;
   const { juaraFreightRates, regionalFreightRates } = controller.data;
   const ranges = freightForm.table === "juara" ? juaraFreightRates : regionalFreightRates;
   const showDetails = freightForm.table !== "";
@@ -56,6 +57,21 @@ export function FreightForm({ controller }: FreightFormProps) {
               />
             </div>
           </>
+        )}
+        <div className="field">
+          <label htmlFor="freightPayer">Frete por conta de</label>
+          <Select
+            id="freightPayer"
+            value={termsForm.freightPayer}
+            onChange={(value) => controller.changeTerm("freightPayer", value as FreightPayer)}
+            options={FREIGHT_PAYERS.map(({ value, label }) => ({ value, label }))}
+          />
+        </div>
+        {usesCarrier(termsForm.freightPayer) && (
+          <div className="field">
+            <label htmlFor="carrierName">{termsForm.freightPayer === "transportadora" ? "Nome da transportadora" : "Quem leva (opcional)"}</label>
+            <input id="carrierName" type="text" maxLength={SALE_TERM_MAX_LENGTH} autoComplete="off" value={termsForm.carrier} onChange={(event) => controller.changeTerm("carrier", event.target.value)} />
+          </div>
         )}
       </div>
 

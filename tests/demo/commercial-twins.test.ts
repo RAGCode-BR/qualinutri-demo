@@ -1,3 +1,4 @@
+import { giveActiveIe } from "./activeIe";
 import { beforeEach, expect, test, vi } from "vitest";
 import { installMemoryStorage } from "./memoryStorage";
 import type { QuoteSnapshot } from "../../src/types/quote";
@@ -30,7 +31,10 @@ test("createQuote aparece em listQuotes com número novo", async () => {
 
 test("fluxo de situação", async () => {
   const quotes = await import("../../src/demo/services/quoteService");
-  const saved = await quotes.createQuote(await snapshotFor(null));
+  const { db } = await import("../../src/demo/store/db");
+  const customerId = db.read().customers[0].id;
+  db.write((tables) => giveActiveIe(tables, customerId));
+  const saved = await quotes.createQuote(await snapshotFor(customerId));
 
   await quotes.advanceQuoteStatus(saved.id, "approved");
   const { quote } = await quotes.getQuote(saved.id);
@@ -79,7 +83,8 @@ test("venda confirmada preserva unidade, baixa saldo e duplicação não baixa n
   const { mergeStockCatalog } = await import('../../src/features/products/stockCatalog');
   const service = await import('../../src/demo/services/quoteService');
   db.write(t=>mergeStockCatalog(t.catalog,[{code:'990001',name:'Produto teste',unit:'KG',stock:5,cost:1,totalCost:5,price:2,totalPrice:10}]));
-  const snapshot=await snapshotFor('cliente-teste');
+  const customerId=db.read().customers[0].id;db.write(t=>giveActiveIe(t,customerId));
+  const snapshot=await snapshotFor(customerId);
   snapshot.status='approved';snapshot.items[0]={...snapshot.items[0],productId:'stock:990001',unit:'KG',quantity:1.5,weightKg:1,tableUnitPrice:2,finalUnitPrice:2,productSubtotal:3,total:3};snapshot.grandTotal=3;snapshot.productSubtotal=3;
   const saved=await service.createQuote(snapshot);
   expect((await service.getQuote(saved.id)).quote.status).toBe('approved');

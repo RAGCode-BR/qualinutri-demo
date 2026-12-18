@@ -7,6 +7,8 @@ import { filterParties, isCustomer, isSupplier, kindLabels, parseTga, type TgaPa
 import { importParties, listImports, listParties, originalImport } from "../../demo/registrations/storage";
 import { validateDocument } from "../../domain/documents/brazilianDocument";
 import { useNavigate } from "../../app/NavigationContext";
+import { cloudWorkspaceEnabled } from "../../demo/store/mode";
+import { partyRaw } from "../../demo/cloud/parties";
 import { CleanupBackup } from "../../components/demo/CleanupBackup";
 
 function download(file: Blob, name: string) {
@@ -21,6 +23,15 @@ export function RegistrationsPage() {
   const [detail, setDetail] = useState<TgaParty | null>(null), [notice, setNotice] = useState<NoticeState>(null);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ file: File; hash: string; preview: TgaPreview } | null>(null);
+  // No modo nuvem, a linha original vem só ao abrir a ficha.
+  const [raw, setRaw] = useState("");
+  useEffect(() => {
+    if (!cloudWorkspaceEnabled || !detail) return;
+    let active = true;
+    setRaw("Carregando…");
+    partyRaw(detail.id).then((text) => { if (active) setRaw(text); }, () => { if (active) setRaw("Não foi possível carregar o registro original."); });
+    return () => { active = false; };
+  }, [detail]);
   async function refresh() {
     const [parties, imports] = await Promise.all([listParties(), listImports()]);
     setRows(parties.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))); setHistory(imports);
@@ -72,7 +83,7 @@ export function RegistrationsPage() {
     <Panel title="Carregar backup de clientes e fornecedores">
       <label className="field">Arquivo de cadastros (.txt, formato CFO)<input type="file" accept=".txt" disabled={busy} onChange={e => { void inspect(e.target.files?.[0]); e.target.value = ""; }} /></label>
       <p>Confira a prévia antes de importar. Códigos existentes não serão substituídos. Documentos iguais em códigos diferentes são sinalizados, sem unir pessoas automaticamente.</p>
-      <p className="field-hint">A importação fica neste navegador. O arquivo original, incluindo observações e campos ainda não mapeados, é guardado integralmente. Não cria contas a pagar, saldo, crédito ou movimentos financeiros.</p>
+      <p className="field-hint">{cloudWorkspaceEnabled ? "A importação vale para todos os aparelhos." : "A importação fica neste navegador."} O arquivo original, incluindo observações e campos ainda não mapeados, é guardado integralmente. Não cria contas a pagar, saldo, crédito ou movimentos financeiros.</p>
       {busy && <p role="status">Processando…</p>}
       {pending && <section>
         <h3>Prévia · {pending.file.name}</h3>
@@ -83,14 +94,14 @@ export function RegistrationsPage() {
         <button className="primary-button" disabled={busy} onClick={() => void apply()}>Confirmar importação</button><button className="secondary-button" disabled={busy} onClick={() => setPending(null)}>Cancelar prévia</button>
       </section>}
       {history.length > 0 && <><h3>Arquivos guardados</h3>{history.map(entry => <p key={entry.id}>{entry.fileName} · {entry.count} cadastros · {new Date(entry.importedAt).toLocaleString("pt-BR")} <button className="secondary-button" onClick={() => void originalImport(entry.id).then(original => download(original.file, original.fileName)).catch(error => setNotice({ kind: "error", text: error.message }))}>Baixar arquivo original</button></p>)}</>}
-      <CleanupBackup />
+      {!cloudWorkspaceEnabled && <CleanupBackup />}
     </Panel>
     </details>
     {detail && <Dialog title={detail.name} description={`${detail.code} · ${kindLabels[detail.kind]}`} onClose={() => setDetail(null)}>
       <dl className="customer-facts">{Object.entries({ "Nome fantasia": detail.tradeName, "CPF/CNPJ": detail.document, "IE/RG": detail.registration, Endereço: detail.street, Bairro: detail.district, Cidade: detail.city, UF: detail.state, CEP: detail.postalCode, Telefone: detail.phone, "Telefone 2": detail.phoneSecondary, "E-mail": detail.email, "Arquivo de origem": detail.sourceFile }).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value || "Não informado"}</dd></div>)}</dl>
       {detail.document && !validateDocument(detail.document).valid && <p className="warning-message">CPF/CNPJ inválido ou incompleto no arquivo original. O texto foi preservado para conferência.</p>}
       <p>Situação cadastral e crédito não conferidos.</p>
-      <details><summary>Registro original do cadastro</summary><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{detail.raw}</pre></details>
+      <details><summary>Registro original do cadastro</summary><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{detail.raw || raw}</pre></details>
     </Dialog>}
   </>;
 }

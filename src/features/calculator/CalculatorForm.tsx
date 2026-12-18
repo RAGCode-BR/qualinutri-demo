@@ -5,6 +5,7 @@ import { Select } from "../../components/Select";
 
 import { describePaymentTerm, paymentModeLabels, type PaymentMode } from "../../domain/payment/paymentTerm";
 import { formatCurrency, formatPercentage } from "../../utils/formatters";
+import { SALE_TERM_MAX_LENGTH } from "../../domain/quotes/saleTerms";
 import { TYPED_DISCOUNT } from "./calculator.types";
 import { summarizeReleaseReasons } from "./releaseText";
 
@@ -136,6 +137,24 @@ export function CalculatorForm({ controller, afterProduct }: CalculatorFormProps
       <FreightForm
         controller={controller}
       />
+
+      <fieldset className="panel form-section">
+        <legend className="panel-title">Despesa <span className="panel-title-note">opcional</span></legend>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="saleExpense">Valor da despesa</label>
+            <div className="input-affix">
+              <span aria-hidden="true">R$</span>
+              <input id="saleExpense" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0,00" aria-describedby="saleExpenseHint" value={controller.termsForm.expense} onChange={(event) => controller.changeTerm("expense", event.target.value)} />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="saleExpenseDescription">Do que é a despesa</label>
+            <input id="saleExpenseDescription" type="text" maxLength={SALE_TERM_MAX_LENGTH} autoComplete="off" value={controller.termsForm.expenseDescription} onChange={(event) => controller.changeTerm("expenseDescription", event.target.value)} />
+          </div>
+        </div>
+        <p className="field-hint" id="saleExpenseHint">Soma no total da venda e sai no PDF, com a descrição. Não entra no desconto.</p>
+      </fieldset>
     </form>
   );
 }

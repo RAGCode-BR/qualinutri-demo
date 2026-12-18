@@ -1,8 +1,11 @@
 import { deductSaleStock, restoreSaleStock } from "./saleStock";
 import type { QuoteSnapshot, QuoteSnapshotItem } from "../../types/quote";
 import { readSaleDiscount } from "../../domain/quotes/saleDiscount";
+import { placeSnapshot } from "../../domain/customers/stateRegistration";
+import { readSaleTerms, saleTermsProblem, toSaleTerms } from "../../domain/quotes/saleTerms";
 import { saleSeller } from "../../domain/quotes/saleSeller";
 import { getDemoViewer } from "../app/session";
+import { quoteRegistration } from "../erp/ie";
 import { snapshotToRows } from "../quotes/rows";
 import { clone, db, simulateLatency } from "../store/db";
 import { newId } from "../store/ids";
@@ -45,7 +48,9 @@ function findQuote(id: string): QuoteRow {
 
 function validateSnapshot(snapshot: QuoteSnapshot) {
   if (snapshot.items.length === 0) throw new QuoteServiceError("Adicione ao menos um produto aa venda.");
-  const sum = snapshot.items.reduce((total, item) => total + item.total, 0);
+  const problem = snapshot.terms && saleTermsProblem(snapshot.terms);
+  if (problem) throw new QuoteServiceError(problem.message);
+  const sum = snapshot.items.reduce((total, item) => total + item.total, snapshot.terms?.expenseTotal ?? 0);
   if (Math.abs(sum - snapshot.grandTotal) > 0.05) throw new QuoteServiceError("Os totais da venda não conferem. Revise os itens.");
   if (snapshot.notes && snapshot.notes.length > 1000) throw new QuoteServiceError("As observações aceitam até 1.000 caracteres.");
 }
@@ -70,6 +75,13 @@ function requireCredit(tables: DemoTables, quote: QuoteRow, items: QuoteItemRow[
   return quote.customer_id;
 }
 
+/** Só compra quem tem inscrição estadual ativa, sem exceção. Grava na venda o local e a IE que vai na nota. */
+function requireRegistration(tables: DemoTables, quote: QuoteRow) {
+  const { place, problem } = quoteRegistration(tables, quote);
+  if (problem || !place) throw new QuoteServiceError(`Venda bloqueada. ${problem}`);
+  return { delivery_place: placeSnapshot(place), state_registration_snapshot: place.ie };
+}
+
 export async function createQuote(snapshot: QuoteSnapshot) {
   requireWriter();
   validateSnapshot(snapshot);
@@ -82,10 +94,11 @@ export async function createQuote(snapshot: QuoteSnapshot) {
     const rows = snapshotToRows({ ...snapshot, status: snapshot.status === "approved" ? "approved" : "draft", discountAuthorizationId: release?.id ?? null }, { id, quoteNumber, createdAt: nowIso(), createdBy: getDemoViewer().id, itemId: () => newId() });
     Object.assign(rows.quote, customerSellers(tables, rows.quote.customer_id));
     if (rows.quote.status === "approved") {
+      const registration = requireRegistration(tables, rows.quote);
       const releasedCustomer = requireCredit(tables, rows.quote, rows.items);
       deductSaleStock(tables, rows.quote, rows.items);
       if (releasedCustomer) consumeRelease(tables, releasedCustomer, quoteNumber);
-      rows.quote.approved_at = nowIso();
+      Object.assign(rows.quote, registration, { approved_at: nowIso() });
     }
     bindRelease(tables, release, id);
     tables.seq.quote = quoteNumber;
@@ -163,7 +176,7 @@ async function setQuoteStatus(id: string, status: "issued" | "approved" | "cance
     : status === "approved" ? quote.status === "issued" || quote.status === "draft"
     : quote.status === "draft" || quote.status === "issued" || quote.status === "approved";
   if (!allowed) throw new QuoteServiceError("Esta mudança de situação não é permitida para a venda.");
-  if (status === "cancelled" && inActiveLoad(id)) throw new QuoteServiceError("O venda está numa carga e não pode ser cancelado.");
+  if (status === "cancelled" && inActiveLoad(id)) throw new QuoteServiceError("A venda está numa carga e não pode ser cancelada.");
   await simulateLatency(null);
   db.write((tables) => {
     const row = tables.quotes.find((item) => item.id === id);
@@ -171,11 +184,16 @@ async function setQuoteStatus(id: string, status: "issued" | "approved" | "cance
     if (row.status !== expectedStatus || row.status === "cancelled") throw new QuoteServiceError("A venda já foi alterada. Atualize a lista.");
     if (status === "approved") {
       const items = tables.quote_items.filter((item) => item.quote_id === id);
+      const registration = requireRegistration(tables, row);
       const releasedCustomer = requireCredit(tables, row, items);
       deductSaleStock(tables, row, items);
       if (releasedCustomer) consumeRelease(tables, releasedCustomer, row.quote_number);
+      Object.assign(row, registration);
     }
-    if (status === "cancelled") restoreSaleStock(tables,row);
+    if (status === "cancelled") {
+      restoreSaleStock(tables,row);
+      for (const invoice of tables.erp.invoices) if (invoice.quoteId === id && invoice.status === "autorizada") invoice.status = "cancelada";
+    }
     const at = nowIso();
     row.status = status;
     row.updated_at = at;
@@ -219,7 +237,7 @@ export async function duplicateQuote(id: string) {
     handlingRatePerTon: Number(quote.handling_rate_per_ton_snapshot), productSubtotal: Number(quote.product_subtotal), freightTotal: Number(quote.freight_total),
     handlingTotal: Number(quote.handling_total), economyTotal: Number(quote.economy_total), grandTotal: Number(quote.grand_total), notes: quote.notes,
     paymentMode: quote.payment_mode === "installments" || quote.payment_mode === "single" ? quote.payment_mode : null,
-    items: items.map(itemRowToSnapshot),
+    deliveryPlace: quote.delivery_place, terms: toSaleTerms(readSaleTerms(quote)), items: items.map(itemRowToSnapshot),
   }).catch((error: unknown) => {
     // A liberação vale para uma venda só: a cópia com desconto precisa de outra.
     if (error instanceof DiscountReleaseError) throw new QuoteServiceError("Esta venda tem desconto ou preço abaixo da tabela, que precisa de nova liberação. Monte a venda na calculadora e peça a senha de um administrador.");

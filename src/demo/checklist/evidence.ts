@@ -16,7 +16,8 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-async function shrinkImage(file: File): Promise<Blob> {
+/** Fotos de celular ficam com até 1.600 pixels de lado. */
+export async function shrinkImage(file: File): Promise<Blob> {
   if (!file.type.startsWith("image/") || file.type === "image/svg+xml") return file;
   try {
     const bitmap = await createImageBitmap(file);

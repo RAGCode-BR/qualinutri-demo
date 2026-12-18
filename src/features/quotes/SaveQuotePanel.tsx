@@ -3,6 +3,8 @@ import { useAuth } from "../../app/AuthProvider";
 import { useCommercialData } from "../../app/CommercialDataProvider";
 import { useDemoTables, useDemoVersion } from "../../demo/app/useDemoTables";
 import { checkSaleCredit } from "../../demo/services/customerCreditService";
+import { saleRegistration } from "../../demo/erp/ie";
+import { placeSnapshot } from "../../domain/customers/stateRegistration";
 import { createQuoteSnapshot } from "../../domain";
 import { createQuote, updateQuote } from "../../services/quoteService";
 import { authorizeDiscount, releaseCreditWithPassword } from "../../services/releasePasswordService";
@@ -30,7 +32,7 @@ export function SaveQuotePanel({ controller, onSaved }: { controller: Calculator
 
   // Trocar o prazo ou o cliente, ou liberar a venda, resolve o aviso que pedia isso.
   const version = useDemoVersion();
-  useEffect(() => { setMessage(""); }, [controller.paymentMode, controller.paymentTermIndex, controller.customer, version]);
+  useEffect(() => { setMessage(""); }, [controller.paymentMode, controller.paymentTermIndex, controller.customer, controller.terms, version]);
 
   // Crédito do cliente: a venda confirmada que ele bloqueia precisa da liberação de um administrador.
   const tables = useDemoTables();
@@ -39,6 +41,9 @@ export function SaveQuotePanel({ controller, onSaved }: { controller: Calculator
     ? checkSaleCredit(tables, { customerId: controller.customer.id, term, mode: controller.paymentMode || null, total: controller.calculation.grandTotal })
     : null;
   const creditNeeded = !editingQuote && profile?.role !== "administrador" && credit !== null && credit.blocks.length > 0 && !credit.released;
+
+  // Local da venda e IE da nota: sem IE ativa a venda não é confirmada, nem com senha.
+  const registration = controller.customer ? saleRegistration(tables, controller.customer.id, controller.customer.placeId) : null;
 
   if (!canSave) return null;
 
@@ -58,8 +63,18 @@ export function SaveQuotePanel({ controller, onSaved }: { controller: Calculator
       return;
     }
     if (confirm && !controller.customer) { setMessage("Selecione o cliente da venda."); document.getElementById("quoteCustomer")?.focus(); return; }
+    if (registration && (confirm ? registration.problem : registration.places.length > 0 && !registration.place)) {
+      setMessage(`${confirm ? "Venda bloqueada. " : ""}${registration.problem}`);
+      document.getElementById("quoteCustomerTitle")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
     if ((controller.freightForm.table || controller.handlingEnabled) && controller.items.some(i=>i.weightKg<=0)) {setMessage("Informe o peso dos produtos antes de calcular frete ou chapa.");return;}
     if (controller.discountProblem) { setMessage(controller.discountProblem); document.getElementById("saleDiscountValue")?.focus(); return; }
+    if (controller.termsProblem) {
+      setMessage(controller.termsProblem.message);
+      document.getElementById({ carrier: "carrierName", expense: "saleExpense", expenseDescription: "saleExpenseDescription" }[controller.termsProblem.field])?.focus();
+      return;
+    }
     // Desconto, preço abaixo da tabela ou crédito bloqueado: pede a senha de um administrador antes de gravar.
     const discount = !authorizationId && controller.release.needed && !controller.release.authorization;
     const blockedCredit = confirm && !creditReleased && creditNeeded;
@@ -92,7 +107,9 @@ export function SaveQuotePanel({ controller, onSaved }: { controller: Calculator
       notes: controller.notes,
       paymentMode: controller.paymentMode || null,
     });
+    snapshot.terms = controller.terms;
     snapshot.saleDiscount = controller.saleDiscount;
+    snapshot.deliveryPlace = registration?.place ? placeSnapshot(registration.place) : null;
     snapshot.discountAuthorizationId = authorizationId ?? controller.release.authorization?.id ?? null;
     try {
       if (editingQuote) {

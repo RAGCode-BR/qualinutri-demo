@@ -1,4 +1,6 @@
 import type { SaleDiscount } from "../domain/quotes/saleDiscount";
+import type { SaleTerms } from "../domain/quotes/saleTerms";
+import type { Json } from "./database.types";
 
 export type QuoteStatus = "draft" | "issued" | "approved" | "cancelled" | "expired";
 
@@ -57,5 +59,9 @@ export type QuoteSnapshot = {
   saleDiscount?: SaleDiscount | null;
   /** Liberação do administrador para desconto ou preço abaixo da tabela. */
   discountAuthorizationId?: string | null;
+  /** Local de entrega escolhido, com o endereço; define a IE da nota. */
+  deliveryPlace?: Json | null;
+  /** Tipo de venda, quem paga o frete e despesa; ausentes nas vendas antigas. */
+  terms?: SaleTerms | null;
   items: QuoteSnapshotItem[];
 };

@@ -40,7 +40,7 @@ export function RomaneioDocument({ tables, loadId }: { tables: DemoTables; loadI
       {stops.map((stop, index) => {
         const quote = quoteOf(stop.items[0].quote_id);
         const customer = quote?.customer_id ? tables.customers.find((row) => row.id === quote.customer_id) : undefined;
-        const address = deliveryPlace(customer);
+        const address = deliveryPlace(customer, quote?.delivery_place);
         const place = [address.name, streetLine(address), address.district, cityLine(address), address.phone || customer?.phone].filter(Boolean).join(" · ");
         const weight = stop.items.reduce((total, item) => total + item.quantity * item.weight_kg_snapshot, 0);
         return (

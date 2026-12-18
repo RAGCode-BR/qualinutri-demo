@@ -1,3 +1,4 @@
+import { SINTEGRA_URL } from "../../../domain/customers/stateRegistration";
 import { ExternalLink, Globe, Mail, MessageCircle, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { DateInput } from "../../../components/DateInput";
@@ -31,7 +32,7 @@ type Props = {
 const LOOKUP_URL = {
   cpf: "https://servicos.receita.fazenda.gov.br/servicos/cpf/consultasituacao/consultapublica.asp",
   cnpj: "https://solucoes.receita.fazenda.gov.br/servicos/cnpjreva/cnpjreva_solicitacao.asp",
-  ie: "http://www.sintegra.gov.br/",
+  ie: SINTEGRA_URL,
 };
 
 /** Onde focar quando o campo tem erro. */

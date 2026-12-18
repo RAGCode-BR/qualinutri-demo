@@ -14,13 +14,14 @@ export function OrderSummary({ controller }: OrderSummaryProps) {
     ["Subtotal dos produtos", formatCurrency(calculation.productSubtotal)],
     ["Frete", formatCurrency(calculation.freightTotal)],
     ["Chapa", formatCurrency(calculation.handlingTotal)],
+    ...(calculation.expenseTotal ? [["Despesa", formatCurrency(calculation.expenseTotal)]] : []),
   ];
   return (
     <section className="order-summary" aria-labelledby="orderTotalTitle">
       <div className="summary-head">
         <h2 className="summary-label" id="orderTotalTitle">Total da venda</h2>
         <p className="summary-total">{formatCurrency(calculation.grandTotal)}</p>
-        <p className="summary-caption">Produto, frete e chapa</p>
+        <p className="summary-caption">{calculation.expenseTotal ? "Produto, frete, chapa e despesa" : "Produto, frete e chapa"}</p>
       </div>
 
       <dl className="summary-load">

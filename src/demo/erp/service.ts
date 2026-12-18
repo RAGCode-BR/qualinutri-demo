@@ -7,6 +7,7 @@ import { anticipatedKeys, discountTitle, titleKey } from "./finance";
 import type { EvidenceRef } from "../checklist/types";
 import { commitCashLine, prepareCounterSettlement, registerPendingCash } from "./cash";
 import { PAYMENT_METHODS } from "./types";
+import { saleIe } from "./ie";
 import type { SettlementInput, Settlement, SupplierCredit, Anticipation, Approval, BankId, ExtraReceivable, FleetRequest, Invoice, Mdfe, ProductionOrder, Receipt } from "./types";
 
 export class ErpError extends Error {
@@ -71,18 +72,6 @@ export async function reconcileAllSuggested(): Promise<number> {
   return count;
 }
 
-/** Consulta simulada ao SINTEGRA: devolve a situação atual da IE. */
-export async function checkIe(customerId: string) {
-  await simulateLatency(null);
-  let record = db.read().erp.ie.find((item) => item.customerId === customerId);
-  db.write((tables) => {
-    const row = tables.erp.ie.find((item) => item.customerId === customerId);
-    if (row) row.checkedAt = isoDateTime(today());
-    record = row;
-  });
-  return record ?? null;
-}
-
 /** Emite a NF-e do pedido aprovado, bloqueando inscrição estadual irregular. */
 export async function emitInvoice(quoteId: string): Promise<Invoice> {
   requireWriter();
@@ -90,8 +79,8 @@ export async function emitInvoice(quoteId: string): Promise<Invoice> {
   const quote = tables.quotes.find((item) => item.id === quoteId);
   if (!quote || quote.status !== "approved") throw new ErpError("Só pedidos aprovados podem ser faturados.");
   if (tables.erp.invoices.some((item) => item.quoteId === quoteId && item.status === "autorizada")) throw new ErpError("Este pedido já tem NF-e autorizada.");
-  const ie = tables.erp.ie.find((item) => item.customerId === quote.customer_id);
-  if (ie && ie.status !== "ativa") throw new ErpError(`Emissão bloqueada: inscrição estadual ${ie.ie} está ${ie.status} no SINTEGRA.`);
+  const ie = saleIe(tables, quote);
+  if (ie && ie.status !== "ativa" && ie.status !== "não consultada") throw new ErpError(`Emissão bloqueada: inscrição estadual ${ie.ie} está ${ie.status} no SINTEGRA.`);
   await simulateLatency(null);
   let invoice: Invoice | null = null;
   db.write((current) => {

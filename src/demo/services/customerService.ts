@@ -1,20 +1,27 @@
 import { can } from "../../domain/access/permissions";
 import { validatePhone } from "../../domain/contacts/brazilianPhone";
 import { validateDocument } from "../../domain/documents/brazilianDocument";
-import { addressColumns, addressProblems, toAddresses } from "../../domain/customers/addresses";
+import { addressColumns, addressProblems, readDeliveries, toAddresses } from "../../domain/customers/addresses";
 import { formatProblems, identificationColumns, nextCustomerCode, requiredProblems, toIdentification } from "../../domain/customers/identification";
 import { observationColumns, observationProblems, toObservations } from "../../domain/customers/observations";
 import { personalColumns, personalProblems, toPersonal } from "../../domain/customers/personal";
 import { referenceColumns, referenceProblems, toReferences } from "../../domain/customers/references";
 import { salesLinkColumns, salesLinkProblems, sellersChanged, SUGGESTED_LINKS, toSalesLinks, type SuggestedLink } from "../../domain/customers/salesLinks";
+import { sameIe } from "../../domain/customers/stateRegistration";
 import { taxColumns, taxProblems, toTax } from "../../domain/customers/tax";
 import type { CustomerInput } from "../../types/customer";
 import type { Json } from "../../types/database.types";
 import { getDemoViewer, viewerName } from "../app/session";
+import { customerIe } from "../erp/ie";
+import { keepCustomer, refreshAfterSave } from "../cloud/registrations";
+import * as cloud from "../../services/customerService";
 import { clone, db, simulateLatency } from "../store/db";
+import { cloudWorkspaceEnabled } from "../store/mode";
 import { isoDate, newId, today } from "../store/ids";
+import { syncDeliveryProperties } from "../store/properties";
 import type { Row } from "../store/types";
 import { nowIso, requirePermission } from "./common";
+import { loadCustomerDocuments } from "./customerDocumentService";
 import { listParties } from "../registrations/storage";
 import { isCustomer, isSupplier } from "../registrations/tga";
 import { emptyCustomerBlocks, partyCustomer } from "../registrations/customer";
@@ -27,11 +34,15 @@ export type CustomerSummary = Pick<Customer, "id" | "code" | "legal_name" | "tra
   document_raw: string | null;
 };
 
-export class CustomerServiceError extends Error {
-  constructor(message = "Não foi possível concluir a operação com o cliente.") {
-    super(message);
-    this.name = "CustomerServiceError";
-  }
+export const CustomerServiceError = cloud.CustomerServiceError;
+
+/** Modo nuvem: o banco grava e confere as regras; aqui só se atualiza o que está na tela. */
+async function saveInCloud(request: Promise<cloud.Customer>): Promise<Customer> {
+  const customer = await request;
+  keepCustomer(customer);
+  // Propriedades e situação da IE mudam junto.
+  await refreshAfterSave();
+  return clone(customer);
 }
 
 function field(json: Json | null, key: string): string | null {
@@ -138,6 +149,7 @@ function logNote(customer: Customer) {
 export async function createCustomer(input: CustomerInput): Promise<Customer> {
   requirePermission("customers.edit", CustomerServiceError);
   checkInput(input, null);
+  if (cloudWorkspaceEnabled) return saveInCloud(cloud.createCustomer(input));
   const payload = basePayload(input);
   const document = toValidDocument(input.document);
   const phone = toValidPhone(input.phone);
@@ -150,12 +162,16 @@ export async function createCustomer(input: CustomerInput): Promise<Customer> {
     legacy_code: null, legacy_details: null, created_at: at, updated_at: at, created_by: getDemoViewer().id, updated_by: null,
   };
   logNote(customer);
-  db.write((tables) => { tables.customers.push(customer); });
+  db.write((tables) => {
+    tables.customers.push(customer);
+    syncDeliveryProperties(tables, customer);
+  });
   return clone(customer);
 }
 
-export async function updateCustomer(id: string, input: CustomerInput, previous?: Pick<Customer, "document" | "phone">): Promise<Customer> {
+export async function updateCustomer(id: string, input: CustomerInput, previous?: Pick<Customer, "document" | "phone"> & { updated_at?: string }): Promise<Customer> {
   requirePermission("customers.edit", CustomerServiceError);
+  if (cloudWorkspaceEnabled) return saveInCloud(cloud.updateCustomer(id, input, previous));
   const saved = await getCustomer(id);
   checkInput(input, saved);
   const payload = {
@@ -174,8 +190,12 @@ export async function updateCustomer(id: string, input: CustomerInput, previous?
     updated = { ...tables.customers[index], ...payload, code, updated_at: nowIso(), updated_by: getDemoViewer().id };
     logNote(updated);
     tables.customers[index] = updated;
+    if (input.addresses) syncDeliveryProperties(tables, updated);
     // A consulta ao SINTEGRA vale para a inscrição consultada; trocada a inscrição, ela não serve mais.
-    if (input.identification) tables.erp.ie = tables.erp.ie.filter((item) => item.customerId !== id || item.ie === updated?.state_registration);
+    if (input.identification) {
+      const current = [updated.state_registration, ...readDeliveries(updated.delivery_addresses).map((item) => item.state_registration)];
+      tables.erp.ie = tables.erp.ie.filter((item) => item.customerId !== id || current.some((ie) => sameIe(ie, item.ie)));
+    }
   });
   if (!updated) throw new CustomerServiceError("Cliente não encontrado ou indisponível.");
   return clone(updated);
@@ -183,7 +203,8 @@ export async function updateCustomer(id: string, input: CustomerInput, previous?
 
 export async function listCustomers(includeInactive = false): Promise<CustomerSummary[]> {
   requirePermission("customers.view", CustomerServiceError);
-  const imported = (await listParties()).filter(isCustomer).map(partyCustomer);
+  // No modo nuvem, os importados já estão entre os clientes do banco.
+  const imported = cloudWorkspaceEnabled ? [] : (await listParties()).filter(isCustomer).map(partyCustomer);
   return simulateLatency(() => {
     requirePermission("customers.view", CustomerServiceError);
     return [...new Map([...imported, ...db.read().customers].map(row => [row.id, row])).values()]
@@ -195,7 +216,10 @@ export async function listCustomers(includeInactive = false): Promise<CustomerSu
 
 export async function getCustomer(id: string): Promise<Customer> {
   requirePermission("customers.view", CustomerServiceError);
-  if (!db.read().customers.some(row => row.id === id)) {
+  if (cloudWorkspaceEnabled) {
+    const [customer] = await Promise.all([cloud.getCustomer(id), can(getDemoViewer(), "customers.documents") ? loadCustomerDocuments(id) : null]);
+    keepCustomer(customer);
+  } else if (!db.read().customers.some(row => row.id === id)) {
     const imported = (await listParties()).find(row => row.id === id && isCustomer(row));
     if (imported) db.write(tables => {
       if (!tables.customers.some(row => row.id === id)) tables.customers.push(partyCustomer(imported));
@@ -205,7 +229,7 @@ export async function getCustomer(id: string): Promise<Customer> {
     const customer = db.read().customers.find((item) => item.id === id);
     if (!customer) throw new CustomerServiceError("Cliente não encontrado ou indisponível.");
     // Clientes da demonstração de antes deste campo já tinham a inscrição no Fiscal.
-    const stateRegistration = customer.state_registration ?? db.read().erp.ie.find((item) => item.customerId === id)?.ie ?? null;
+    const stateRegistration = customerIe(db.read(), id)?.ie ?? null;
     return { ...clone(customer), state_registration: customer.ie_indicator ? customer.state_registration : stateRegistration };
   });
 }
@@ -239,6 +263,10 @@ export async function listCustomerSuggestions(): Promise<CustomerSuggestions> {
 
 export async function deactivateCustomer(id: string): Promise<void> {
   requirePermission("customers.edit", CustomerServiceError);
+  if (cloudWorkspaceEnabled) {
+    await cloud.deactivateCustomer(id);
+    return refreshAfterSave();
+  }
   await getCustomer(id);
   await simulateLatency(null);
   db.write((tables) => {
@@ -250,6 +278,10 @@ export async function deactivateCustomer(id: string): Promise<void> {
 /** Só o administrador; a mesma regra de delete_customer_note no banco. */
 export async function deleteCustomerNote(customerId: string, noteId: string): Promise<void> {
   requirePermission("customers.deleteNotes", CustomerServiceError);
+  if (cloudWorkspaceEnabled) {
+    await cloud.deleteCustomerNote(customerId, noteId);
+    return refreshAfterSave();
+  }
   await simulateLatency(null);
   let found = false;
   db.write((tables) => {

@@ -3,6 +3,7 @@ import type { DemoTables } from "../../../demo/store/types";
 import { installmentsFor } from "../../../demo/kpis/finance";
 import { formatCurrency, formatNumber } from "../../../utils/formatters";
 import { cityLine, deliveryPlace, streetLine } from "../../../domain/customers/addresses";
+import { placeId } from "../../../domain/customers/stateRegistration";
 
 export type DeliveryStop = {
   key: string;
@@ -12,13 +13,14 @@ export type DeliveryStop = {
   quoteIds: string[];
 };
 
-/** Paradas da carga, uma por cliente, na ordem de entrega (load_items.stop_order). */
+/** Paradas da carga, uma por cliente e local de entrega, na ordem de entrega (load_items.stop_order). */
 export function deliveryStops(tables: DemoTables, loadId: string): DeliveryStop[] {
   const items = tables.load_items.filter((item) => item.load_id === loadId).sort((a, b) => a.stop_order - b.stop_order);
   const stops: DeliveryStop[] = [];
   for (const item of items) {
     const quote = tables.quotes.find((row) => row.id === item.quote_id);
-    const key = quote?.customer_id ?? quote?.customer_name_snapshot ?? item.quote_id;
+    const place = placeId(quote?.delivery_place);
+    const key = [quote?.customer_id ?? quote?.customer_name_snapshot ?? item.quote_id, place].filter(Boolean).join(":");
     let stop = stops.find((row) => row.key === key);
     if (!stop) {
       stop = { key, stop: stops.length + 1, customerId: quote?.customer_id ?? null, customer: quote?.customer_name_snapshot ?? "Sem cliente", quoteIds: [] };
@@ -36,9 +38,9 @@ export function DeliveryDocument({ tables, loadId, stop, total }: { tables: Demo
   const load = tables.loads.find((item) => item.id === loadId);
   if (!load) return null;
   const customer = stop.customerId ? tables.customers.find((item) => item.id === stop.customerId) : undefined;
-  const address = deliveryPlace(customer);
   const lines = tables.load_items.filter((item) => item.load_id === loadId && stop.quoteIds.includes(item.quote_id));
   const quotes = stop.quoteIds.map((id) => tables.quotes.find((item) => item.id === id)).filter((item) => !!item);
+  const address = deliveryPlace(customer, quotes[0]?.delivery_place);
   const mdfe = tables.erp.mdfe.find((item) => item.loadId === loadId && item.status !== "cancelado");
   const invoices = tables.erp.invoices.filter((item) => stop.quoteIds.includes(item.quoteId) && item.status === "autorizada");
   const driver = mdfe?.driver ?? DRIVERS[load.load_number % DRIVERS.length];

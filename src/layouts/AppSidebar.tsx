@@ -72,7 +72,7 @@ export const navGroups: NavGroup[] = [
     label: "Gestão",
     items: [
       { id: "chat", label: "Conversas", hint: "Por cliente, por assunto e por setor", icon: MessagesSquare },
-      { id: "approvals", label: "Aprovações", hint: "Cadastro, desconto, crédito e consertos", icon: CheckCheck },
+      { id: "approvals", label: "Aprovações", hint: "Cadastro, crédito e consertos", icon: CheckCheck },
       { id: "users", label: "Usuários", hint: "Acessos e perfis", icon: UserCog },
     ],
   },
@@ -131,7 +131,6 @@ export function AppSidebar({ activeTab, open, badges = {}, onChange, onClose }: 
       <aside id="app-sidebar" className={`app-sidebar${open ? " is-open" : ""}`} aria-label="Menu">
         <div className="sidebar-brand">
           <img src={logoUrl} alt="Qualinutri Nutrição Animal" />
-          <span className="sidebar-product">Gestão Integrada</span>
           <button type="button" className="sidebar-close" onClick={onClose} aria-label="Fechar menu"><X size={20} aria-hidden="true" /></button>
         </div>
         <nav aria-label="Áreas do sistema">

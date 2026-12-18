@@ -22,6 +22,8 @@ import {
 } from "../../domain/quotes/saleDiscount";
 import { getDiscountAuthorization } from "../../services/releasePasswordService";
 import type { SavedQuoteDetail } from "../../services/quoteService";
+import { initialSaleTerms, readSaleTerms, saleTermsProblem, toSaleTerms, type SaleTermsForm } from "../../domain/quotes/saleTerms";
+import { placeId } from "../../domain/customers/stateRegistration";
 import type { QuoteCustomerSnapshot } from "../../types/customer";
 
 /** Orçamento salvo aberto para edição na calculadora. */
@@ -72,6 +74,9 @@ export function useCalculator() {
   const [editingQuote, setEditingQuote] = useState<EditingQuote | null>(null);
   const [customer, setCustomer] = useState<QuoteCustomerSnapshot | null>(null);
   const [notes, setNotes] = useState("");
+  const [termsForm, setTermsForm] = useState<SaleTermsForm>(initialSaleTerms);
+  // Transportadora que veio do cadastro do cliente: sai se o cliente for trocado.
+  const filledCarrier = useRef("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode | "">("");
   /** Prazo de pagamento do orçamento inteiro; define a coluna de preço dos produtos. */
   const [paymentTermIndex, setPaymentTermIndex] = useState("");
@@ -167,14 +172,16 @@ export function useCalculator() {
     discountLineIndex: discountPercent > 0 && discountForm.lineIndex !== TYPED_DISCOUNT ? discountForm.lineIndex : "",
   })), [items, discountPercent, discountForm.mode, discountForm.lineIndex]);
 
+  const terms = useMemo(() => toSaleTerms(termsForm), [termsForm]);
   const calculation = useMemo(
     () => calculateCurrentOrder(pricedItems, {
       anticipatedPayment,
       freight: freightSelection,
       handlingEnabled,
       handlingRatePerTon: numberOrZero(handlingRatePerTon),
+      expense: terms.expenseTotal,
     }),
-    [anticipatedPayment, freightSelection, handlingEnabled, handlingRatePerTon, pricedItems],
+    [anticipatedPayment, freightSelection, handlingEnabled, handlingRatePerTon, pricedItems, terms.expenseTotal],
   );
 
   // O que precisa da senha de um administrador, e se a liberação dada ainda cobre a venda.
@@ -270,6 +277,17 @@ export function useCalculator() {
     value: FreightFormState[Key],
   ) {
     setFreightForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function changeTerm<Key extends keyof SaleTermsForm>(key: Key, value: SaleTermsForm[Key]) {
+    setTermsForm((current) => ({ ...current, [key]: value }));
+  }
+
+  /** Transportadora do cadastro do cliente; não troca a que foi digitada. */
+  function fillCarrier(carrier: string) {
+    const previous = filledCarrier.current;
+    filledCarrier.current = carrier;
+    setTermsForm((current) => current.carrier === "" || current.carrier === previous ? { ...current, carrier } : current);
   }
 
   function resetItemForm() {
@@ -399,9 +417,11 @@ export function useCalculator() {
     setHandlingEnabled(state.handlingEnabled);
     setHandlingRatePerTon(state.handlingRatePerTon);
     setNotes(quote.notes ?? "");
+    setTermsForm(readSaleTerms(quote));
+    filledCarrier.current = "";
     setPaymentMode(quote.payment_mode === "installments" || quote.payment_mode === "single" ? quote.payment_mode : "");
     setCustomer(quote.customer_id
-      ? { id: quote.customer_id, name: quote.customer_name_snapshot ?? "Cliente", document: quote.customer_document_snapshot }
+      ? { id: quote.customer_id, name: quote.customer_name_snapshot ?? "Cliente", document: quote.customer_document_snapshot, placeId: placeId(quote.delivery_place) }
       : null);
     setEditingQuote({
       id: quote.id,
@@ -420,6 +440,8 @@ export function useCalculator() {
     setEditingQuote(null);
     setCustomer(null);
     setNotes("");
+    setTermsForm(initialSaleTerms);
+    filledCarrier.current = "";
     setPaymentMode("");
     setPaymentTermIndex("");
     setItems([]);
@@ -502,6 +524,12 @@ export function useCalculator() {
     setCustomer,
     notes,
     setNotes,
+    termsForm,
+    /** Tipo de venda, frete por conta de quem e despesa, prontos para gravar. */
+    terms,
+    termsProblem: saleTermsProblem(terms),
+    changeTerm,
+    fillCarrier,
     paymentMode,
     setPaymentMode,
     paymentTermIndex,

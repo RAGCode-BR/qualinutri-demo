@@ -1,12 +1,14 @@
-import { customerIe } from "../../demo/erp/ie";
+import { saleTermsText } from "../../domain/quotes/saleTerms";
+import { saleIe } from "../../demo/erp/ie";
 import { useState } from "react";
 import { FileCheck2, FileWarning, Printer, Search, ShieldAlert, ShieldCheck, Truck } from "lucide-react";
 import { useDemoTables } from "../../demo/app/useDemoTables";
-import { cancelInvoice, checkIe, emitInvoice, emitMdfe } from "../../demo/erp/service";
+import { cancelInvoice, emitInvoice, emitMdfe } from "../../demo/erp/service";
 import type { Invoice } from "../../demo/erp/types";
 import { DocViewer } from "../../components/demo/docs/DocViewer";
 import { DanfeDocument, MdfeDocument } from "../../components/demo/docs/FiscalDocuments";
 import type { Mdfe } from "../../demo/erp/types";
+import { IeSituationDialog } from "../customers/IeSituation";
 import { Chip, Stat, Tabs, dateBr, money } from "./shared";
 
 type Section = "nfe" | "mdfe";
@@ -30,7 +32,7 @@ function Nfe({ toInvoice }: { toInvoice: ReturnType<typeof useDemoTables>["quote
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ quoteId: string; message: string } | null>(null);
   const [danfe, setDanfe] = useState<Invoice | null>(null);
-  const ieOf = (customerId: string | null) => customerIe(tables, customerId);
+  const [checking, setChecking] = useState<{ customerId: string; ie: string } | null>(null);
   const authorized = tables.erp.invoices.filter((item) => item.status === "autorizada");
   const irregular = tables.erp.ie.filter((item) => item.status !== "ativa");
 
@@ -60,19 +62,19 @@ function Nfe({ toInvoice }: { toInvoice: ReturnType<typeof useDemoTables>["quote
         <header className="dash-card-head"><h2>Pedidos prontos para faturar</h2><Chip tone="info"><ShieldCheck size={12} aria-hidden="true" /> IE conferida no SINTEGRA antes de emitir</Chip></header>
         <ul className="erp-list is-actions">
           {toInvoice.map((quote) => {
-            const ie = ieOf(quote.customer_id);
+            const ie = saleIe(tables, quote);
             const ok = !ie || ie.status === "ativa" || ie.status === "não consultada";
             return (
               <li key={quote.id} className={ok ? undefined : "is-blocked"}>
                 <span className="erp-list-icon">{ok ? <FileCheck2 size={16} aria-hidden="true" /> : <ShieldAlert size={16} aria-hidden="true" />}</span>
                 <span>
                   <strong>#{quote.quote_number} · {quote.customer_name_snapshot ?? "Consumidor"}</strong>
-                  <small>Aprovado {dateBr(quote.approved_at)} · IE {ie?.ie ?? "isento"} · {ie ? <b className={ok ? "ok" : "bad"}>{ie.status}</b> : "—"}</small>
+                  <small>{quote.sale_type === "pedido" && <><b>{saleTermsText(quote).saleType}</b> · </>}Aprovado {dateBr(quote.approved_at)} · IE {ie?.ie ?? "não informada"} · {ie ? <b className={ok ? "ok" : "bad"}>{ie.status}</b> : "—"}</small>
                   {error?.quoteId === quote.id && <small className="erp-error">{error.message}</small>}
                 </span>
                 <strong>{money(quote.grand_total)}</strong>
                 <span className="erp-buttons">
-                  {quote.customer_id && <button type="button" className="link-button" onClick={() => void checkIe(quote.customer_id!)}><Search size={13} aria-hidden="true" /> SINTEGRA</button>}
+                  {quote.customer_id && ie && <button type="button" className="link-button" onClick={() => setChecking({ customerId: quote.customer_id!, ie: ie.ie })}><Search size={13} aria-hidden="true" /> SINTEGRA</button>}
                   <button type="button" className={`primary-button compact-button${ok ? "" : " is-danger"}`} disabled={busy === quote.id} onClick={() => void emit(quote.id)}>{busy === quote.id ? "Transmitindo…" : ok ? "Emitir NF-e" : "Tentar emitir"}</button>
                 </span>
               </li>
@@ -100,6 +102,7 @@ function Nfe({ toInvoice }: { toInvoice: ReturnType<typeof useDemoTables>["quote
         </table>
       </section>
 
+      {checking && <IeSituationDialog {...checking} onClose={() => setChecking(null)} />}
       {danfe && (
         <DocViewer title={`NF-e nº ${danfe.number} · DANFE`} subtitle={`${danfe.customer} · ${danfe.status}`} onClose={() => setDanfe(null)} actions={<button type="button" className="primary-button compact-button" onClick={() => window.print()}><Printer size={15} aria-hidden="true" />&nbsp;Imprimir</button>}>
           <DanfeDocument tables={tables} invoice={danfe} />

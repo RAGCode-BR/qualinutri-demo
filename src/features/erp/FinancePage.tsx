@@ -66,6 +66,7 @@ function Overview({ onGo }: { onGo: (section: Section) => void }) {
   const monthKey = todayKey.slice(0, 7);
   const billedMonth = tables.quotes.filter((quote) => quote.status === "approved" && quote.approved_at && isoDate(new Date(quote.approved_at)).startsWith(monthKey)).reduce((sum, quote) => sum + quote.product_subtotal, 0);
   const goal = tables.erp.monthlyGoal;
+  const goalPct = goal > 0 ? Math.round((billedMonth / goal) * 100) : 0;
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const balance = tables.erp.banks.reduce((sum, bank) => sum + bank.balance, 0);
 
@@ -107,11 +108,11 @@ function Overview({ onGo }: { onGo: (section: Section) => void }) {
       <section className="dash-card erp-goal is-side">
         <div className="erp-goal-text">
           <p className="drawer-kicker"><Sparkles size={14} aria-hidden="true" /> Meta de faturamento do mês</p>
-          <h2>{money(billedMonth)} <small>de {money(goal)}</small></h2>
-          <p className="muted">{billedMonth >= goal ? "Meta batida!" : <>Faltam <strong>{money(goal - billedMonth)}</strong> em {daysLeft} dias: cerca de <strong>{money((goal - billedMonth) / Math.max(1, daysLeft))}</strong> por dia.</>}</p>
+          <h2>{money(billedMonth)}{goal > 0 && <small> de {money(goal)}</small>}</h2>
+          <p className="muted">{goal <= 0 ? "Nenhuma meta cadastrada." : billedMonth >= goal ? "Meta batida!" : <>Faltam <strong>{money(goal - billedMonth)}</strong> em {daysLeft} dias: cerca de <strong>{money((goal - billedMonth) / Math.max(1, daysLeft))}</strong> por dia.</>}</p>
         </div>
-        <div className="erp-goal-bar" role="progressbar" aria-label="Meta do mês" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, (billedMonth / goal) * 100))}><span style={{ width: `${Math.min(100, (billedMonth / goal) * 100)}%` }} /></div>
-        <b className="erp-goal-pct">{Math.round((billedMonth / goal) * 100)}%</b>
+        <div className="erp-goal-bar" role="progressbar" aria-label="Meta do mês" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, goalPct)}><span style={{ width: `${Math.min(100, goalPct)}%` }} /></div>
+        <b className="erp-goal-pct">{goal > 0 ? `${goalPct}%` : "—"}</b>
       </section>
       <section className="dash-card">
         <header className="dash-card-head"><h2>Saldo consolidado</h2><span className="kpi-sim">simulado</span></header>

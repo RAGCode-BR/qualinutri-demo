@@ -1,6 +1,6 @@
 import { validateDocument } from "../../domain/documents/brazilianDocument";
 import { identificationColumns, toIdentification } from "../../domain/customers/identification";
-import { observationColumns, toObservations } from "../../domain/customers/observations";
+import { IMPORT_NOTE, observationColumns, toObservations } from "../../domain/customers/observations";
 import type { Row } from "../store/types";
 import type { TgaParty } from "./tga";
 /** Abas do cadastro ainda sem preenchimento. */
@@ -18,7 +18,7 @@ export function partyCustomer(p: TgaParty): Row<"customers"> {
     document: document.valid ? document.formatted : null, phone: p.phone || null, email: p.email || null,
     ...emptyCustomerBlocks,
     address: { street: p.street, district: p.district, city: p.city, state: p.state, postal_code: p.postalCode },
-    notes: "Situação cadastral e crédito não conferidos.",
+    notes: IMPORT_NOTE,
     legacy_code: p.code, legacy_details: { document_raw: p.document, registration: p.registration, phone_secondary: p.phoneSecondary, source_file: p.sourceFile, company: p.company },
     active: p.active, created_at: p.importedAt, updated_at: p.importedAt, created_by: null, updated_by: null };
 }

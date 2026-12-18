@@ -32,7 +32,8 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function readLocal(storage: Storage): LocalValues {
+/** Tudo o que o sistema guarda como dado neste navegador, sem as preferências de tela. */
+export function readLocal(storage: Storage): LocalValues {
   const result: LocalValues = {};
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);

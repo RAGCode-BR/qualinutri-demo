@@ -4,10 +4,12 @@ import { getCustomer, listCustomers, type CustomerSummary } from "../../services
 import type { CalculatorController } from "../calculator/useCalculator";
 import { db } from "../../demo/store/db";
 import { Select } from "../../components/Select";
-import { activeReminder } from "../../domain/customers/observations";
+import { activeReminder, saleNotes, type SaleNote } from "../../domain/customers/observations";
+import { SALE_TYPES, type SaleType } from "../../domain/quotes/saleTerms";
 import { toSalesLinks } from "../../domain/customers/salesLinks";
 import { listSellers } from "../../services/visitService";
-import { CustomerReminder } from "../customers/CustomerNotes";
+import { CustomerReminder, SaleNotes } from "../customers/CustomerNotes";
+import { SaleRegistration } from "./SaleRegistration";
 import { SaleCreditNotice } from "./SaleCreditNotice";
 
 /** Escolha do cliente da venda, no topo da Calculadora. */
@@ -16,6 +18,7 @@ export function QuoteCustomerPicker({ controller }: { controller: CalculatorCont
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [error, setError] = useState("");
   const [reminder, setReminder] = useState<string | null>(null);
+  const [notes, setNotes] = useState<SaleNote[]>([]);
   const [loaded, setLoaded] = useState(false);
   const canSave = profile?.role === "administrador" || profile?.role === "comercial";
   const { customer, setCustomer } = controller;
@@ -56,10 +59,11 @@ export function QuoteCustomerPicker({ controller }: { controller: CalculatorCont
     }
   }
 
-  // A ficha completa traz o lembrete do cliente para quem está vendendo.
+  // A ficha completa traz o lembrete e as observações do cliente para quem está vendendo.
   const customerId = customer?.id;
   useEffect(() => {
     setReminder(null);
+    setNotes([]);
     setSellerNames([]);
     if (!customerId) filledTerm.current = "";
     if (!canSave || !customerId) return;
@@ -68,8 +72,10 @@ export function QuoteCustomerPicker({ controller }: { controller: CalculatorCont
       .then(async (full) => {
         if (!active) return;
         setReminder(activeReminder(full, new Date().toLocaleDateString("sv-SE")));
+        setNotes(saleNotes(full));
         const links = toSalesLinks(full);
         fillPayment(full.id, links.payment_term, links.payment_mode);
+        latest.current.fillCarrier(links.carrier);
         if (!links.seller_id) return;
         const sellers = await listSellers().catch(() => []);
         if (active) setSellerNames([links.seller_id, links.second_seller_id].flatMap((id) => sellers.find((seller) => seller.id === id)?.name ?? []));
@@ -98,6 +104,10 @@ export function QuoteCustomerPicker({ controller }: { controller: CalculatorCont
   return (
     <section className="panel form-section quote-customer-panel" aria-labelledby="quoteCustomerTitle">
       <h2 className="panel-title" id="quoteCustomerTitle">Cliente</h2>
+      <div className="field sale-type-field">
+        <label htmlFor="saleType">Tipo de venda</label>
+        <Select id="saleType" value={controller.termsForm.saleType} onChange={(value) => controller.changeTerm("saleType", value as SaleType)} options={SALE_TYPES.map(({ value, label }) => ({ value, label }))} />
+      </div>
       <div className="field">
         <label htmlFor="quoteCustomer">Cliente da venda</label>
         <Select
@@ -114,6 +124,8 @@ export function QuoteCustomerPicker({ controller }: { controller: CalculatorCont
         <p className="field-hint">{loaded ? `${customers.length.toLocaleString("pt-BR")} clientes disponíveis do cadastro. Busque por nome ou código.` : "Carregando clientes…"}</p>
         {sellerNames.length > 0 && <p className="field-hint">Vendedor fixo: <strong>{sellerNames[0]}</strong>. A venda sai nesse nome.{sellerNames[1] && <> Vendedor 2: <strong>{sellerNames[1]}</strong>.</>}</p>}
         {reminder && <CustomerReminder text={reminder} />}
+        <SaleNotes key={customerId} notes={notes} />
+        {customer && <SaleRegistration customerId={customer.id} placeId={customer.placeId} onChange={(placeId) => setCustomer({ ...customer, placeId })} />}
         {customer && <SaleCreditNotice
           customerId={customer.id}
           term={controller.paymentTermIndex === "" ? null : controller.data.paymentTermLabels[Number(controller.paymentTermIndex)] ?? null}

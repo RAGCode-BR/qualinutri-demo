@@ -1,3 +1,4 @@
+import { giveActiveIe } from "./activeIe";
 import { beforeEach, expect, test, vi } from "vitest";
 import { installMemoryStorage } from "./memoryStorage";
 import type { QuoteSnapshot } from "../../src/types/quote";
@@ -101,6 +102,7 @@ test("vendedor libera a venda bloqueada pelo crédito com a senha de um administ
   const credit = await import("../../src/demo/services/customerCreditService");
   const { emptyCredit } = await import("../../src/domain/customers/credit");
   const customer = await customers.createCustomer({ legalName: "Cliente Travado" });
+  db.write((tables) => giveActiveIe(tables, customer.id));
   await credit.saveCustomerCredit(customer.id, { ...emptyCredit, concept: "ruim" });
   const blocked = { ...sale(), status: "approved" as const, customerId: customer.id, customerName: "Cliente Travado" };
 

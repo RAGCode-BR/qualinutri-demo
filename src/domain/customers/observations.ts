@@ -64,6 +64,17 @@ export function activeReminder(row: ObservationRow, today: string): string | nul
   return (row.reminder_always ?? true) || (row.reminder_until ?? "") >= today ? text : null;
 }
 
+/** Texto posto em todo cliente importado; não é uma observação escrita por alguém. */
+export const IMPORT_NOTE = "Situação cadastral e crédito não conferidos.";
+
+export type SaleNote = Omit<CustomerNote, "at"> & { at: string | null };
+
+/** O que a equipe escreveu sobre o cliente, para quem está vendendo: do mais novo ao mais antigo, com o texto do cadastro antigo no fim. */
+export function saleNotes(row: { notes_history?: Json | null; notes?: string | null }): SaleNote[] {
+  const legacy = row.notes?.trim();
+  return [...readNotes(row.notes_history), ...(legacy && legacy !== IMPORT_NOTE ? [{ id: "legacy", at: null, author: "Cadastro antigo", text: legacy }] : [])];
+}
+
 /** Histórico, da anotação mais nova para a mais antiga. */
 export function readNotes(value: Json | null | undefined): CustomerNote[] {
   if (!Array.isArray(value)) return [];

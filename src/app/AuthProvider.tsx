@@ -23,6 +23,13 @@ function asRole(value: string): ProfileRole {
   return "consulta";
 }
 
+/** Só diz que a senha está errada quando o servidor respondeu isso. */
+function signInProblem(error: { code?: string; status?: number }) {
+  if (error.code === "invalid_credentials") return "Login ou senha inválidos.";
+  if (error.status === 429) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
+  return "Não foi possível falar com o servidor. Confira a internet e tente de novo.";
+}
+
 /** Perfil do usuário; `undefined` quando a busca falhou (ex.: queda de rede). */
 async function fetchProfile(user: User): Promise<UserProfile | null | undefined> {
   if (!supabase) return null;
@@ -92,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!isValidLogin(login)) return { success: false, message: "Informe um login válido." };
       const { error } = await supabase.auth.signInWithPassword({ email: loginToInternalEmail(login), password });
       return error
-        ? { success: false, message: "Login ou senha inválidos." }
+        ? { success: false, message: signInProblem(error) }
         : { success: true, message: "Acesso realizado com sucesso." };
     },
     signOut: async () => {

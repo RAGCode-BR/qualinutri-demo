@@ -37,6 +37,8 @@ export class CustomerServiceError extends Error {
   }
 }
 
+const CHANGED_ELSEWHERE = "Outra pessoa alterou este cadastro enquanto você editava. Feche, abra o cliente de novo e refaça a alteração.";
+
 function requireClient() {
   if (!supabase) throw new CustomerServiceError("O sistema está sem conexão com o servidor. Contate o administrador.");
   return supabase;
@@ -122,10 +124,15 @@ export async function createCustomer(input: CustomerInput): Promise<Customer> {
 export async function updateCustomer(
   id: string,
   input: CustomerInput,
-  previous?: Pick<Customer, "document" | "phone">,
+  previous?: Pick<Customer, "document" | "phone"> & { updated_at?: string },
 ): Promise<Customer> {
   const client = requireClient();
-  if (input.identification || input.addresses || input.personal || input.observations || input.references || input.tax || input.salesLinks) checkInput(input, await getCustomer(id));
+  const saved = await getCustomer(id);
+  if (previous?.updated_at && saved.updated_at !== previous.updated_at) {
+    const { data } = await client.auth.getSession();
+    if (saved.updated_by !== data.session?.user.id) throw new CustomerServiceError(CHANGED_ELSEWHERE);
+  }
+  checkInput(input, saved);
   const payload = {
     ...toCustomerPayload(input),
     ...(changed(input.document, previous?.document) && { document: toValidDocument(input.document) }),
@@ -135,9 +142,12 @@ export async function updateCustomer(
     .from("customers")
     .update(payload)
     .eq("id", id)
+    // Ninguém mais gravou entre a conferência e esta gravação.
+    .eq("updated_at", saved.updated_at)
     .select("*")
-    .single();
-  if (error || !data) throw toServiceError(error);
+    .maybeSingle();
+  if (error) throw toServiceError(error);
+  if (!data) throw new CustomerServiceError(CHANGED_ELSEWHERE);
   invalidateCustomerList();
   return data;
 }

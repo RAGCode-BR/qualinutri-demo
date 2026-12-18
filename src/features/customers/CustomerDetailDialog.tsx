@@ -11,10 +11,12 @@ import { notDoneReasonLabels, visitStatusLabels, visitTypeLabels, type NotDoneRe
 import { Select } from "../../components/Select";
 import { CustomerCreditDetails } from "./CustomerCredit";
 import { CustomerFilesDetails } from "./CustomerFiles";
+import { CustomerPaymentsDetails } from "./CustomerPayments";
 import { CustomerNotes, CustomerReminder } from "./CustomerNotes";
 import { sourceField } from "./customerSourceFields";
 import { can } from "../../domain/access/permissions";
 import { cityLine, mapUrl, streetLine, toAddresses, type CustomerAddress } from "../../domain/customers/addresses";
+import { IeSituationLine } from "./IeSituation";
 import { CUSTOMER_KINDS, IE_INDICATORS, optionLabel, PERSON_TYPES, readContacts } from "../../domain/customers/identification";
 import { activeReminder } from "../../domain/customers/observations";
 import { customerPendencies } from "../../domain/customers/pendencies";
@@ -72,6 +74,8 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
     event.preventDefault();
     if (!draft || saving) return;
     if (!draft.name.trim()) return setError("Informe o nome da propriedade.");
+    const sameName = (name: string) => name.trim().toLocaleLowerCase("pt-BR") === draft.name.trim().toLocaleLowerCase("pt-BR");
+    if (properties.some((property) => property.id !== draft.id && sameName(property.name))) return setError("Este cliente já tem uma propriedade ou um local de entrega com este nome.");
     setSaving(true);
     setError("");
     try {
@@ -91,6 +95,9 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
     await reloadProperties();
   }
 
+  // Os locais de entrega já aparecem na seção deles; aqui ficam só as propriedades sem entrega.
+  const otherProperties = properties.filter((property) => !property.delivery_address_id);
+  const hasDeliveryProperties = otherProperties.length < properties.length;
   const propertyName = (id: string | null) => properties.find((property) => property.id === id)?.name;
   const visitDate = (visit: Visit) => visit.visited_date ?? visit.scheduled_date;
   const lastVisit = visits.find((visit) => visit.status === "completed");
@@ -215,6 +222,7 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
         <h3 id="detailContact">Cadastro e contato</h3>
         {pendencies.length > 0 && <p className="field-hint invalid-document">Cadastro incompleto: falta {pendencies.join(", ")}. Complete pelo botão Editar, na lista de clientes.</p>}
         {factList(contactFacts)}
+        {customer.state_registration && <IeSituationLine customerId={customer.id} ie={customer.state_registration} />}
         {!customer.document && sourceField(source, "document_raw") && <p className="field-hint">Documento transcrito do arquivo de origem; número inválido ou incompleto. Corrija pelo botão Editar.</p>}
       </section>
       {addressFacts(addresses.main).some(([, value]) => Boolean(value)) && <section className="detail-section" aria-labelledby="detailAddress">
@@ -229,6 +237,7 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
       {addresses.deliveries.map((item, index) => <section key={item.id} className="detail-section" aria-labelledby={`detailDelivery-${index}`}>
         <h3 id={`detailDelivery-${index}`}>Entrega · {item.name || `endereço ${index + 1}`}{addresses.deliveries.length > 1 && item.is_default && " (padrão)"}</h3>
         {factList(addressFacts(item, [["Inscrição estadual", item.state_registration]]))}
+        {item.state_registration && <IeSituationLine customerId={customer.id} ie={item.state_registration} />}
         {mapLink(item)}
       </section>)}
 
@@ -256,6 +265,8 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
 
       {can(profile, "customers.creditLimit") && <CustomerCreditDetails customerId={customer.id} />}
 
+      {can(profile, "customers.credit") && <CustomerPaymentsDetails key={customer.id} customerId={customer.id} />}
+
       {can(profile, "customers.documents") && <CustomerFilesDetails customerId={customer.id} />}
 
       <section className="detail-section" aria-labelledby="detailNotes">
@@ -265,7 +276,7 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
 
       <section className="detail-section" aria-labelledby="detailProperties">
         <div className="detail-section-head">
-          <h3 id="detailProperties">Propriedades</h3>
+          <h3 id="detailProperties">{hasDeliveryProperties ? "Outras propriedades" : "Propriedades"}</h3>
           {!draft && <button type="button" className="row-button is-primary" onClick={() => setDraft({ name: "", city: "", state: "MT" })}>Nova propriedade</button>}
         </div>
         {draft && (
@@ -295,9 +306,10 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
             </div>
           </form>
         )}
-        {sectionState("properties") ?? (properties.length === 0 && !draft ? <p className="muted">Nenhuma propriedade cadastrada.</p> : (
+        {hasDeliveryProperties && <p className="field-hint">Os locais de entrega acima já aparecem na escolha da propriedade, nas visitas. Cadastre aqui só as propriedades sem entrega.</p>}
+        {sectionState("properties") ?? (otherProperties.length === 0 && !draft ? <p className="muted">Nenhuma {hasDeliveryProperties ? "outra " : ""}propriedade cadastrada.</p> : (
           <ul className="detail-list">
-            {properties.map((property) => (
+            {otherProperties.map((property) => (
               <li key={property.id}>
                 <div>
                   <strong>{property.name}</strong>

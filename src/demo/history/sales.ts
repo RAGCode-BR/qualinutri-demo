@@ -1,5 +1,5 @@
 import original from './historico-sintetico.json';
-const data: typeof original = import.meta.env.VITE_CLEAN_WORKSPACE === '1'
+const data: typeof original = import.meta.env.VITE_CLEAN_WORKSPACE === '1' || import.meta.env.VITE_CLOUD_WORKSPACE === '1'
   ? {
     period: { start: '', end: '' },
     products: [],

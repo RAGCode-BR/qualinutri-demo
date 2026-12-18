@@ -1,22 +1,21 @@
 import { FileText, Music, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Dialog } from "../../components/Dialog";
-import { loadEvidence } from "../../demo/checklist/evidence";
-import { listCustomerDocuments } from "../../demo/services/customerDocumentService";
+import { listCustomerDocuments, openCustomerDocument } from "../../demo/services/customerDocumentService";
 import { currentPhoto, FILE_KINDS, isImage, type FileDraft } from "../../domain/customers/files";
 
 const kindOf = (file: FileDraft) => FILE_KINDS.find((item) => item.id === file.kind)!;
 const formatDay = (value: string) => new Date(value).toLocaleDateString("pt-BR");
 export const fileTitle = (file: FileDraft) => file.description.trim() || kindOf(file).single;
 
-/** Endereço temporário do arquivo: `undefined` enquanto carrega, `null` quando não está neste navegador. */
+/** Endereço temporário do arquivo: `undefined` enquanto carrega, `null` quando não está disponível. */
 function useFileUrl({ id, file }: FileDraft) {
   const [url, setUrl] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let active = true;
     let created: string | null = null;
     setUrl(undefined);
-    void (file ? Promise.resolve<Blob | null>(file) : loadEvidence(id)).then((blob) => {
+    void (file ? Promise.resolve<Blob | null>(file) : openCustomerDocument(id)).then((blob) => {
       if (!active) return;
       created = blob && URL.createObjectURL(blob);
       setUrl(created);
@@ -62,7 +61,7 @@ export function FilePreview({ file, actions }: { file: FileDraft; actions?: Reac
   return <div className="file-preview">
     <div className="file-stage">
       {url === undefined ? <p className="muted">Carregando…</p>
-        : url === null ? <p className="muted">Este arquivo não está neste navegador.</p>
+        : url === null ? <p className="muted">Este arquivo não está disponível.</p>
           : isImage(file.type) ? <img src={url} alt={fileTitle(file)} />
             : file.type === "application/pdf" ? <iframe title={fileTitle(file)} src={url} />
               : file.type.startsWith("audio/") ? <audio controls src={url} aria-label={fileTitle(file)} />

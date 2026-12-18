@@ -136,16 +136,16 @@ export async function getLoad(loadId: string): Promise<LoadDetail> {
     client.from("loads").select("*").eq("id", loadId).single(),
     client
       .from("load_items")
-      .select("id, quote_item_id, quote_id, quantity, weight_kg_snapshot, packing, stop_order, quote_items(product_name_snapshot, display_order), quotes(quote_number, customer_id, customer_name_snapshot, customers(phone, address, delivery_addresses))")
+      .select("id, quote_item_id, quote_id, quantity, weight_kg_snapshot, packing, stop_order, quote_items(product_name_snapshot, display_order), quotes(quote_number, customer_id, customer_name_snapshot, delivery_place, customers(phone, address, delivery_addresses))")
       .eq("load_id", loadId),
   ]);
   if (loadResult.error || !loadResult.data) throw toLoadError(loadResult.error, "Não foi possível abrir a carga.");
   if (itemsResult.error || !itemsResult.data) throw toLoadError(itemsResult.error, "Não foi possível abrir a carga.");
-  type Source = Omit<LoadDetailItem, "quotes"> & { quotes: (Omit<NonNullable<LoadDetailItem["quotes"]>, "customers"> & { customers: (AddressRow & { phone: string | null }) | null }) | null };
+  type Source = Omit<LoadDetailItem, "quotes"> & { quotes: (Omit<NonNullable<LoadDetailItem["quotes"]>, "customers"> & { delivery_place: Json | null; customers: (AddressRow & { phone: string | null }) | null }) | null };
   const items = (itemsResult.data as unknown as Source[])
     .map((item): LoadDetailItem => {
       const customer = item.quotes?.customers;
-      const place = deliveryPlace(customer);
+      const place = deliveryPlace(customer, item.quotes?.delivery_place);
       return {
         ...item, weight_kg_snapshot: Number(item.weight_kg_snapshot),
         quotes: item.quotes && { ...item.quotes, customers: customer ? { phone: place.phone || customer.phone, address: place } : null },

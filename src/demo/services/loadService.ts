@@ -160,7 +160,7 @@ export async function getLoad(loadId: string): Promise<LoadDetail> {
         id: item.id, quote_item_id: item.quote_item_id, quote_id: item.quote_id, quantity: item.quantity, weight_kg_snapshot: Number(item.weight_kg_snapshot),
         packing: (item.packing === "pallet" ? "pallet" : "loose") as Packing, stop_order: item.stop_order,
         quote_items: quoteItem ? { product_name_snapshot: quoteItem.product_name_snapshot, display_order: quoteItem.display_order } : null,
-        quotes: quote ? { quote_number: quote.quote_number, customer_id: quote.customer_id, customer_name_snapshot: quote.customer_name_snapshot, customers: customer ? { phone: deliveryPlace(customer).phone || customer.phone, address: deliveryPlace(customer) } : null } : null,
+        quotes: quote ? { quote_number: quote.quote_number, customer_id: quote.customer_id, customer_name_snapshot: quote.customer_name_snapshot, customers: customer ? { phone: deliveryPlace(customer, quote.delivery_place).phone || customer.phone, address: deliveryPlace(customer, quote.delivery_place) } : null } : null,
       };
     }).sort((a, b) => a.stop_order - b.stop_order
       || (a.quotes?.quote_number ?? 0) - (b.quotes?.quote_number ?? 0)

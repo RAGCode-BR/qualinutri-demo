@@ -721,20 +721,9 @@
     max-width: none;
   }
 
-  .sidebar-product {
-    padding: 3px 10px;
-    color: var(--accent);
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    background: rgb(182 229 43 / 12%);
-    border: 1px solid rgb(182 229 43 / 30%);
-    border-radius: 999px;
-  }
-
   .sidebar-close {
     display: grid;
+    flex: none;
     place-items: center;
     width: 40px;
     height: 40px;
@@ -1025,50 +1014,33 @@
 
   /* ---------- Tablet e celular ---------- */
 
-  @media (max-width: 1720px) {
+  /* Faixas medidas com a barra da demonstração, a mais larga: em cada uma o menu cabe sem encostar na busca. */
+  @media (max-width: 1980px) {
     .command-trigger span, .command-trigger kbd, .user-menu-text { display: none; }
     .command-trigger { width: 42px; padding: 0; justify-content: center; }
     .user-menu-trigger { padding: 3px; }
     .user-menu-trigger > svg { display: none; }
   }
 
-  @media (max-width: 1560px) {
+  @media (max-width: 1690px) {
     .demo-pill { display: none; }
     .top-nav-link { padding: 0 10px; font-size: 14px; gap: 5px; }
     .topbar-brand img { width: 112px; }
   }
 
-  @media (max-width: 1240px) {
+  @media (max-width: 1480px) {
     .top-nav-link > svg:first-child { display: none; }
     .top-nav-link .nav-badge { display: none; }
   }
 
-  @media (max-width: 960px) {
-    .app-main {
-      padding: 0 12px calc(96px + env(safe-area-inset-bottom));
-    }
-
-    .top-nav,
-    .demo-pill,
-    .topbar-current {
+  /* Daqui para baixo as áreas não cabem na barra: entra o botão do menu. Mesma largura em App.tsx. */
+  @media (max-width: 1279px) {
+    .top-nav {
       display: none;
     }
 
-    .app-topbar,
-    .app-topbar.is-collapsed {
-      width: auto;
-      margin: 10px 0 0;
-      padding: 6px 6px 6px 8px;
-      border-radius: 22px;
-    }
-
-    .topbar-brand img,
-    .app-topbar.is-collapsed .topbar-brand img {
-      width: 108px;
-    }
-
-    .collapse-button {
-      display: none;
+    .menu-toggle {
+      display: block;
     }
 
     .app-sidebar {
@@ -1093,6 +1065,34 @@
       display: block;
       background: rgb(4 30 14 / 35%);
       backdrop-filter: blur(4px);
+    }
+  }
+
+  @media (max-width: 960px) {
+    .app-main {
+      padding: 0 12px calc(96px + env(safe-area-inset-bottom));
+    }
+
+    .demo-pill,
+    .topbar-current {
+      display: none;
+    }
+
+    .app-topbar,
+    .app-topbar.is-collapsed {
+      width: auto;
+      margin: 10px 0 0;
+      padding: 6px 6px 6px 8px;
+      border-radius: 22px;
+    }
+
+    .topbar-brand img,
+    .app-topbar.is-collapsed .topbar-brand img {
+      width: 108px;
+    }
+
+    .collapse-button {
+      display: none;
     }
 
     .user-menu-trigger > svg {
@@ -8479,7 +8479,7 @@
 .real-toggle.is-on { color: var(--lime); border-color: rgb(182 229 43 / 45%); }
 .real-toggle.is-on .real-toggle-track { background: var(--lime); }
 .real-toggle.is-on .real-toggle-track > span { background: var(--brand-950, #04190d); transform: translateX(11px); }
-@media (max-width: 1560px) {
+@media (max-width: 1690px) {
   .real-toggle { padding: 6px; }
   .real-toggle-label { display: none; }
 }

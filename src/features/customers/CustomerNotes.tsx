@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useAuth } from "../../app/AuthProvider";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { can } from "../../domain/access/permissions";
-import { readNotes, type CustomerNote } from "../../domain/customers/observations";
+import { readNotes, type CustomerNote, type SaleNote } from "../../domain/customers/observations";
 import { deleteCustomerNote, type Customer } from "../../services/customerService";
 
 const formatMoment = (value: string) => new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -47,4 +47,25 @@ export function CustomerNotes({ customer }: { customer: Customer }) {
 
 export function CustomerReminder({ text }: { text: string }) {
   return <p className="customer-reminder" role="status"><strong>Lembrete:</strong> {text}</p>;
+}
+
+const SALE_NOTES_SHOWN = 3;
+
+/** Observações do cliente na venda: só leitura, as mais recentes primeiro. */
+export function SaleNotes({ notes }: { notes: SaleNote[] }) {
+  const [all, setAll] = useState(false);
+  if (!notes.length) return null;
+  const hidden = notes.length - SALE_NOTES_SHOWN;
+  return <section className="sale-notes" aria-labelledby="saleNotesTitle">
+    <h3 id="saleNotesTitle">Observações do cliente <span>só para a equipe, não saem no PDF</span></h3>
+    <div className="customer-notes-box" tabIndex={0} role="group" aria-labelledby="saleNotesTitle">
+      <ul className="customer-notes">
+        {(all ? notes : notes.slice(0, SALE_NOTES_SHOWN)).map((note) => <li key={note.id}>
+          <div className="customer-note-head"><span><strong>{note.author}</strong>{note.at && <> · <time dateTime={note.at}>{formatMoment(note.at)}</time></>}</span></div>
+          <p>{note.text}</p>
+        </li>)}
+      </ul>
+    </div>
+    {hidden > 0 && <button type="button" className="link-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Mostrar só as mais recentes" : `Ver todas (${notes.length})`}</button>}
+  </section>;
 }

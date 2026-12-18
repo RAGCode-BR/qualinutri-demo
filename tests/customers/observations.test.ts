@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { activeReminder, observationColumns, observationProblems, readNotes, toObservations, type CustomerObservations } from "../../src/domain/customers/observations";
+import { activeReminder, observationColumns, observationProblems, IMPORT_NOTE, readNotes, saleNotes, toObservations, type CustomerObservations } from "../../src/domain/customers/observations";
 import { installMemoryStorage } from "../demo/memoryStorage";
 
 const day = "2026-12-14";
@@ -57,4 +57,11 @@ test("só o administrador apaga uma observação, e só aquela", async () => {
   await service.deleteCustomerNote(created.id, wrong.id);
   expect(readNotes((await service.getCustomer(created.id)).notes_history).map((note) => note.text)).toEqual(["Certa"]);
   await expect(service.deleteCustomerNote(created.id, wrong.id)).rejects.toThrow("já foi apagada");
+});
+
+test("na venda aparecem as observações escritas, da mais nova à mais antiga, sem o aviso da importação", () => {
+  const history = [{ id: "1", at: "2026-12-01T12:00:00Z", author: "Ana", text: "Só até R$ 500" }, { id: "2", at: "2026-12-10T12:00:00Z", author: "Bia", text: "Somente à vista" }];
+  expect(saleNotes({ notes_history: history, notes: " Paga todo mês " }).map((note) => [note.author, note.text])).toEqual([["Bia", "Somente à vista"], ["Ana", "Só até R$ 500"], ["Cadastro antigo", "Paga todo mês"]]);
+  expect(saleNotes({ notes: IMPORT_NOTE })).toEqual([]);
+  expect(saleNotes({})).toEqual([]);
 });

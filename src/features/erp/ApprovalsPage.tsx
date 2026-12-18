@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgePercent, CheckCircle2, CreditCard, Maximize2, MessageCircle, Send, UserPlus, Wrench, XCircle } from "lucide-react";
+import { CheckCircle2, CreditCard, Maximize2, MessageCircle, Send, UserPlus, Wrench, XCircle } from "lucide-react";
 import { useNavigate } from "../../app/NavigationContext";
 import { requestThread } from "../../demo/chat/service";
 import { useAuth } from "../../app/AuthProvider";
@@ -8,8 +8,8 @@ import { decideApproval, sendChat } from "../../demo/erp/service";
 import type { Approval } from "../../demo/erp/types";
 import { Chip, Stat, dateBr } from "./shared";
 
-const kindIcon = { cadastro: UserPlus, desconto: BadgePercent, credito: CreditCard, conserto: Wrench } as const;
-const kindLabel = { cadastro: "Cadastro", desconto: "Desconto", credito: "Crédito", conserto: "Conserto de frota" } as const;
+const kindIcon = { cadastro: UserPlus, credito: CreditCard, conserto: Wrench } as const;
+const kindLabel = { cadastro: "Cadastro", credito: "Crédito", conserto: "Conserto de frota" } as const;
 
 export function ApprovalsPage() {
   const tables = useDemoTables();
@@ -29,7 +29,7 @@ export function ApprovalsPage() {
           <Stat index={1} label="Decididas" value={tables.erp.approvals.filter((item) => item.status !== "pendente").length} format="number" tone="good" caption="Tudo com quem, quando e por quê" />
         </section>
         <div className="segmented-glass ck-seg" role="radiogroup" aria-label="Tipo">
-          {(["all", "cadastro", "desconto", "credito", "conserto"] as const).map((kind) => <button key={kind} type="button" role="radio" aria-checked={filter === kind} onClick={() => setFilter(kind)}>{kind === "all" ? "Todas" : kindLabel[kind]}</button>)}
+          {(["all", "cadastro", "credito", "conserto"] as const).map((kind) => <button key={kind} type="button" role="radio" aria-checked={filter === kind} onClick={() => setFilter(kind)}>{kind === "all" ? "Todas" : kindLabel[kind]}</button>)}
         </div>
         <ul className="approval-list">
           {pending.length === 0 && <li className="muted">Nada pendente.</li>}

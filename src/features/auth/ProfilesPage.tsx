@@ -10,6 +10,8 @@ import { resetUserPassword } from "../../services/adminPasswordService";
 import { hasOwnReleasePassword, setReleasePassword } from "../../services/releasePasswordService";
 import { releasePasswordProblem, RELEASE_PASSWORD_MIN_LENGTH } from "../../domain/quotes/saleDiscount";
 import { createManagedUser, type CreateManagedUserInput } from "../../services/adminUserService";
+import { refreshAfterSave } from "../../demo/cloud/registrations";
+import { cloudWorkspaceEnabled } from "../../demo/store/mode";
 import { listProfiles, updateProfileAccess } from "../../services/profileService";
 import type { ProfileRole, UserProfile } from "../../types/auth";
 
@@ -139,6 +141,8 @@ export function ProfilesPage() {
     const rows = await listProfiles();
     setProfiles(rows);
     setSaved(Object.fromEntries(rows.map((row) => [row.id, { role: row.role, active: row.active }])));
+    // Contadores do topo e listas de vendedores usam a equipe já carregada no aparelho.
+    if (cloudWorkspaceEnabled) void refreshAfterSave();
   }
 
   function load() {
@@ -194,6 +198,7 @@ export function ProfilesPage() {
       await updateProfileAccess(profile.id, profile.role, profile.active);
       setSaved((current) => ({ ...current, [profile.id]: { role: profile.role, active: profile.active } }));
       if (profile.id === currentProfile?.id) await refreshProfile();
+      if (cloudWorkspaceEnabled) void refreshAfterSave();
       setNotice(success(`Acesso de ${profile.login} atualizado.`));
     } catch {
       // Volta a linha ao que está gravado, para a tela não mostrar algo que não foi salvo.
@@ -213,7 +218,7 @@ export function ProfilesPage() {
           <Panel title="Novo usuário" description="Informe uma senha temporária: o usuário troca por uma senha própria no primeiro acesso.">
             <form onSubmit={createUser}>
               <div className="field"><label htmlFor="newUserName">Nome</label><input id="newUserName" required maxLength={120} autoComplete="off" value={userForm.displayName} onChange={(event) => userField("displayName", event.target.value)} /></div>
-              <div className="field"><label htmlFor="newUserLogin">Login</label><input id="newUserLogin" type="text" required minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}" autoComplete="off" aria-describedby="newUserLoginHint" value={userForm.login} onChange={(event) => userField("login", event.target.value)} />
+              <div className="field"><label htmlFor="newUserLogin">Login</label><input id="newUserLogin" type="text" required minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" autoComplete="off" aria-describedby="newUserLoginHint" value={userForm.login} onChange={(event) => userField("login", event.target.value)} />
                 <p className="field-hint" id="newUserLoginHint">De 3 a 32 caracteres: letras sem acento, números, ponto, hífen ou sublinhado.</p></div>
               <div className="field"><label htmlFor="newUserPassword">Senha temporária</label><input id="newUserPassword" type="password" required minLength={6} autoComplete="new-password" value={userForm.password} onChange={(event) => userField("password", event.target.value)} /></div>
               <div className="field"><label htmlFor="newUserRole">Perfil</label><Select

@@ -167,9 +167,15 @@ export function addressColumns(addresses: CustomerAddresses) {
   };
 }
 
-/** Onde entregar quando a venda não diz outro lugar: a entrega padrão ou, sem nenhuma, o endereço principal. */
-export function deliveryPlace(row: AddressRow | null | undefined): CustomerAddress & { name: string } {
+/**
+ * Onde entregar: o local escolhido na venda (`chosen`, com o endereço atual do cadastro ou, se saiu dele,
+ * a cópia da venda); sem escolha, a entrega padrão ou, sem nenhuma, o endereço principal.
+ */
+export function deliveryPlace(row: AddressRow | null | undefined, chosen?: Json | null): CustomerAddress & { name: string } {
   const deliveries = readDeliveries(row?.delivery_addresses);
+  const id = asText(asObject(chosen).id);
+  if (id === "main" && row) return { ...readAddress(row.address), name: "" };
+  if (id) return deliveries.find((item) => item.id === id) ?? { ...readAddress(chosen), name: asText(asObject(chosen).name) };
   return deliveries.find((item) => item.is_default) ?? deliveries[0] ?? { ...readAddress(row?.address), name: "" };
 }
 

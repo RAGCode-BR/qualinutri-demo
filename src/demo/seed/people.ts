@@ -93,6 +93,7 @@ export function buildCustomers(rng: Rng, today: Date): { customers: Row<"custome
       properties.push({
         id: seededId(rng),
         customer_id: id,
+        delivery_address_id: null,
         name: `Fazenda ${pick(rng, farmWords)}`,
         city: pick(rng, cities),
         state: "MT",

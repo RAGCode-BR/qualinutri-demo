@@ -1,7 +1,9 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import type { ProfileRole, UserProfile } from "../../types/auth";
+import * as cloudAuth from "../../app/AuthProvider";
 import { db } from "../store/db";
+import { cloudWorkspaceEnabled } from "../store/mode";
 import { getDemoViewer, setDemoRole, subscribeDemoSession } from "./session";
 
 type AuthResult = { success: boolean; message: string };
@@ -19,7 +21,7 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /** Demonstração: sempre "logado"; o perfil pode ser trocado no menu do usuário. */
-export function AuthProvider({ children }: { children: ReactNode }) {
+function DemoAuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile>(() => getDemoViewer());
 
   useEffect(() => {
@@ -52,11 +54,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}><Fragment key={`${profile.id}:${profile.role}`}>{children}</Fragment></AuthContext.Provider>;
 }
 
-export function useAuth() {
+function useDemoAuth() {
   const value = useContext(AuthContext);
   if (!value) throw new Error("useAuth deve ser usado dentro de AuthProvider.");
   return value;
 }
+
+/** No modo nuvem, o login é o do Supabase. */
+export const AuthProvider = cloudWorkspaceEnabled ? cloudAuth.AuthProvider : DemoAuthProvider;
+export const useAuth = cloudWorkspaceEnabled ? cloudAuth.useAuth : useDemoAuth;
 
 export function useDemoSession(): { profile: UserProfile; switchRole: (role: ProfileRole) => void; resetData: () => void } {
   const { profile } = useAuth();

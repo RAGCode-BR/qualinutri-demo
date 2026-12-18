@@ -1,7 +1,10 @@
 import type { NotDoneReason, VisitType } from "../../features/visits/visitModel";
+import * as cloud from "../../services/visitService";
 import { getDemoViewer } from "../app/session";
+import { refreshAfterSave } from "../cloud/registrations";
 import { clone, db, simulateLatency } from "../store/db";
 import { newId } from "../store/ids";
+import { cloudWorkspaceEnabled } from "../store/mode";
 import type { Row } from "../store/types";
 import { nowIso } from "./common";
 
@@ -172,6 +175,10 @@ export async function saveProperty(input: { id?: string; customerId: string; nam
   requireSales();
   const values = { customer_id: input.customerId, name: input.name.trim(), city: input.city?.trim() || null, state: input.state?.trim().toUpperCase() || null };
   if (!values.name) throw new VisitServiceError("Informe o nome da propriedade.");
+  if (cloudWorkspaceEnabled) {
+    await cloud.saveProperty(input);
+    return refreshAfterSave();
+  }
   await simulateLatency(null);
   const at = nowIso();
   db.write((tables) => {
@@ -180,12 +187,16 @@ export async function saveProperty(input: { id?: string; customerId: string; nam
       if (property) Object.assign(property, values, { updated_at: at });
       return;
     }
-    tables.customer_properties.push({ id: newId(), ...values, notes: null, active: true, created_at: at, updated_at: at, created_by: getDemoViewer().id });
+    tables.customer_properties.push({ id: newId(), ...values, delivery_address_id: null, notes: null, active: true, created_at: at, updated_at: at, created_by: getDemoViewer().id });
   });
 }
 
 export async function deactivateProperty(propertyId: string) {
   requireSales();
+  if (cloudWorkspaceEnabled) {
+    await cloud.deactivateProperty(propertyId);
+    return refreshAfterSave();
+  }
   await simulateLatency(null);
   db.write((tables) => {
     const property = tables.customer_properties.find((item) => item.id === propertyId);

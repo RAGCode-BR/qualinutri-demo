@@ -8,11 +8,10 @@ import { customerScore } from "../../demo/erp/finance";
 import { LimitPolicyDialog, LimitReview } from "../customers/LimitSuggestion";
 import { cleanWorkspaceEnabled } from "../../demo/store/mode";
 import { customerPosition, customersToReview, customerSuggestion } from "../../demo/services/customerCreditService";
-import { FILES_WARNING } from "../../domain/customers/files";
 import { currentConcept } from "../../domain/customers/credit";
 import { customerIe } from "../../demo/erp/ie";
 import { requestApproval, sendChat } from "../../demo/erp/service";
-import { addCustomerDocuments, listCustomerDocuments, type CustomerDocument } from "../../demo/services/customerDocumentService";
+import { addCustomerDocuments, filesNotice, listCustomerDocuments, loadCustomerDocuments, type CustomerDocument } from "../../demo/services/customerDocumentService";
 import { useAuth } from "../../app/AuthProvider";
 import { can } from "../../domain/access/permissions";
 import { today } from "../../demo/store/ids";
@@ -110,6 +109,12 @@ function Customer360({ customerId }: { customerId: string }) {
   const [docs, setDocs] = useState<CustomerDocument[]>(() => canSeeDocuments ? listCustomerDocuments(customerId) : []);
   const [docsError, setDocsError] = useState("");
   const [preview, setPreview] = useState<CustomerDocument | null>(null);
+  useEffect(() => {
+    if (!canSeeDocuments) return;
+    let active = true;
+    loadCustomerDocuments(customerId).then((files) => { if (active) setDocs(files); }, (error: Error) => { if (active) setDocsError(error.message); });
+    return () => { active = false; };
+  }, [customerId, canSeeDocuments]);
   const [agRisk, setAgRisk] = useState(false);
   const [message, setMessage] = useState("");
   const [notice, setNotice] = useState("");
@@ -176,7 +181,7 @@ function Customer360({ customerId }: { customerId: string }) {
         {canSeeDocuments && <section className="dash-card">
           <header className="dash-card-head"><h2>Documentos do cliente</h2><span className="erp-chip is-muted"><Paperclip size={12} aria-hidden="true" /> {docs.length} anexos</span></header>
           <FileDropZone onFiles={(files) => void addFiles(files)} accept="image/*,application/pdf,audio/*" label="Arraste ficha, comprovantes, autorização assinada" hint="PDF, fotos, prints ou áudios do WhatsApp" />
-          <p className="muted">{FILES_WARNING}</p>
+          <p className="muted">{filesNotice}</p>
           {docsError && <p className="auth-error" role="alert">{docsError}</p>}
           {docs.length > 0 && <div className="file-thumbs">{docs.map((doc) => <FileThumb key={doc.id} file={doc} onClick={() => setPreview(doc)} />)}</div>}
         </section>}

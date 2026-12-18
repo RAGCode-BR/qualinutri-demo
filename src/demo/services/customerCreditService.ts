@@ -4,10 +4,12 @@ import { toPersonal } from "../../domain/customers/personal";
 import { toReferences } from "../../domain/customers/references";
 import { parseMoney } from "../../domain/money/brazilianMoney";
 import { getDemoViewer, viewerName } from "../app/session";
+import { cloudClient, refreshAfterSave } from "../cloud/registrations";
 import { customerScore } from "../erp/finance";
 import { installmentsFor, receivables, type Installment } from "../kpis/finance";
 import { db, simulateLatency } from "../store/db";
 import { isoDate, today } from "../store/ids";
+import { cloudWorkspaceEnabled } from "../store/mode";
 import type { DemoTables, Row } from "../store/types";
 import { nowIso, requirePermission } from "./common";
 import { CustomerServiceError } from "./customerService";
@@ -24,6 +26,13 @@ function ensureRow(tables: DemoTables, customerId: string): CreditRow {
     (tables.customer_credit ??= []).push(row);
   }
   return row;
+}
+
+/** Modo nuvem: grava a linha de crédito; autor, data e histórico de aprovações são do banco. */
+async function saveInCloud(customerId: string, change: { terms?: ReturnType<typeof creditTerms>; limit_entry?: { suggested: number | null; reason: string }; release_open?: boolean }) {
+  const { error } = await cloudClient().from("customer_credit").upsert({ customer_id: customerId, ...change }, { onConflict: "customer_id" });
+  if (error) throw new CustomerServiceError("Não foi possível gravar o crédito do cliente.");
+  await refreshAfterSave();
 }
 
 /** Dados da aba "Confidencial", só para quem pode definir o crédito. */
@@ -43,6 +52,7 @@ export async function saveCustomerCredit(customerId: string, credit: CustomerCre
   const terms = creditTerms(credit);
   // Aba em branco num cliente sem crédito definido: nada a gravar.
   if (!Object.keys(terms).length && !rowOf(db.read(), customerId)) return;
+  if (cloudWorkspaceEnabled) return saveInCloud(customerId, { terms, limit_entry: { suggested, reason: credit.limit_reason.trim() } });
   // Reavaliar sem mudar o valor também é uma aprovação.
   const approved = limitChanged(credit, previous) || (credit.limit.trim() && credit.reviewed_on !== previous.reviewed_on);
   db.write((tables) => {
@@ -101,6 +111,11 @@ export const limitHistory = (tables: DemoTables, customerId: string) => readLimi
 
 export async function saveLimitPolicy(policy: LimitPolicy): Promise<void> {
   requirePermission("customers.creditLimit", CustomerServiceError);
+  if (cloudWorkspaceEnabled) {
+    const { error } = await cloudClient().from("credit_policy").update({ rules: { ...policy } }).eq("id", true);
+    if (error) throw new CustomerServiceError("Não foi possível gravar a regra do limite.");
+    return refreshAfterSave();
+  }
   await simulateLatency(null);
   db.write((tables) => { tables.credit_policy = { id: true, rules: { ...policy }, updated_at: nowIso(), updated_by: getDemoViewer().id }; });
 }
@@ -121,6 +136,7 @@ export function openCreditRelease(tables: DemoTables, customerId: string, adminI
 /** Libera a próxima venda bloqueada do cliente, uma só, registrando quem liberou e quando. */
 export async function releaseNextSale(customerId: string): Promise<void> {
   requirePermission("sales.release", CustomerServiceError);
+  if (cloudWorkspaceEnabled) return saveInCloud(customerId, { release_open: true });
   await simulateLatency(null);
   db.write((tables) => openCreditRelease(tables, customerId, getDemoViewer().id));
 }
@@ -137,6 +153,7 @@ export function quoteCredit(tables: DemoTables, quoteId: string): { customerId: 
 
 export async function cancelRelease(customerId: string): Promise<void> {
   requirePermission("sales.release", CustomerServiceError);
+  if (cloudWorkspaceEnabled) return saveInCloud(customerId, { release_open: false });
   await simulateLatency(null);
   db.write((tables) => { ensureRow(tables, customerId).release_open = false; });
 }

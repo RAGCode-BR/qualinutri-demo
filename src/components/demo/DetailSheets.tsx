@@ -1,3 +1,4 @@
+import { saleTermsText } from "../../domain/quotes/saleTerms";
 import { saleSeller } from "../../domain/quotes/saleSeller";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Circle, ExternalLink, FileText, Package, X } from "lucide-react";
@@ -38,6 +39,7 @@ export function QuoteSheet({ tables, quoteId, onOpen, onClose, actions }: { tabl
   const items = tables.quote_items.filter((item) => item.quote_id === quoteId).sort((a, b) => a.display_order - b.display_order);
   const seller = tables.profiles.find((profile) => profile.id === saleSeller(quote));
   const term = items[0]?.payment_term_snapshot ?? "—";
+  const terms = saleTermsText(quote);
   const steps = [
     { label: "Criado", at: quote.created_at },
     { label: "Enviado", at: quote.issued_at },
@@ -60,6 +62,8 @@ export function QuoteSheet({ tables, quoteId, onOpen, onClose, actions }: { tabl
           <div><dt>Vendedor</dt><dd>{seller ? seller.displayName || seller.login : "—"}</dd></div>
           <div><dt>Prazo</dt><dd>{term}{quote.payment_mode ? ` · ${quote.payment_mode === "single" ? "direto" : "parcelado"}` : ""}</dd></div>
           <div><dt>Frete</dt><dd>{quote.freight_table_name_snapshot ? `${quote.freight_table_name_snapshot} · ${quote.freight_zone_snapshot}` : "Sem frete"}</dd></div>
+          {terms.saleType && <div><dt>Tipo de venda</dt><dd>{terms.saleType}</dd></div>}
+          {terms.freightPayer && <div><dt>Frete por conta de</dt><dd>{terms.freightPayer}</dd></div>}
         </dl>
         <ol className="doc-timeline">
           {steps.map((step) => (
@@ -85,6 +89,7 @@ export function QuoteSheet({ tables, quoteId, onOpen, onClose, actions }: { tabl
         <div className="doc-totals">
           <span>Produtos <strong>{formatKpi(quote.product_subtotal, "currency")}</strong></span>
           <span>Frete + chapa <strong>{formatKpi(quote.freight_total + quote.handling_total, "currency")}</strong></span>
+          {terms.expense > 0 && <span>{terms.expenseLabel} <strong>{formatKpi(terms.expense, "currency")}</strong></span>}
           <span>Peso <strong>{formatKpi(weight / 1000, "tons")}</strong></span>
           <span className="doc-grand">Total <strong>{formatKpi(quote.grand_total, "currency")}</strong></span>
         </div>
