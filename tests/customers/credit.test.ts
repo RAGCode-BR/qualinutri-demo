@@ -16,17 +16,23 @@ beforeEach(() => { installMemoryStorage(); vi.resetModules(); });
 
 test("nada é obrigatório, mas o preenchido é conferido", () => {
   expect(fields({})).toEqual([]);
-  expect(fields({ limit: "abc", reviewed_on: "2026-12-15", block_days: "x", max_discount: "101", due_type: "dia", due_day: "32", profit_margin: "a" })).toEqual(["limit", "reviewed_on", "block_days", "max_discount", "due_day", "profit_margin"]);
-  expect(fields({ due_type: "semana" })).toEqual(["due_weekday"]);
-  expect(fields({ limit: "3.000,00", reviewed_on: DAY, block_days: "5", due_type: "dia", due_day: "10", profit_margin: "140" })).toEqual([]);
+  expect(fields({ limit: "abc", reviewed_on: "2026-12-15", block_days: "x", land_value: "z" })).toEqual(["limit", "land_value", "reviewed_on", "block_days"]);
+  expect(fields({ limit: "3.000,00", reviewed_on: DAY, block_days: "5" })).toEqual([]);
 });
 
 test("grava só o preenchido e volta igual para a tela", () => {
   expect(creditTerms(emptyCredit)).toEqual({});
-  const value = credit({ limit: "3.000,50", concept: "bom", max_discount: "7,5", due_type: "dia", due_day: "10", due_weekday: "2", cash_only: true });
-  expect(creditTerms(value)).toEqual({ limit: 3000.5, concept: "bom", max_discount: 7.5, due_type: "dia", due_day: 10, cash_only: true });
-  expect(toCredit(creditTerms(value))).toEqual({ ...value, due_weekday: "" });
+  const value = credit({ limit: "3.000,50", concept: "bom", block_days: "5", cash_only: true });
+  expect(creditTerms(value)).toEqual({ limit: 3000.5, concept: "bom", block_days: 5, cash_only: true });
+  expect(toCredit(creditTerms(value))).toEqual(value);
   expect(toCredit(creditTerms(credit({ limit: "0" }))).limit).toBe("0,00");
+});
+
+test("campos que saíram da aba (risco, descontos, vencimento, observação) somem ao salvar de novo", () => {
+  const stored = { limit: 2000, concept: "bom", risk: "alto", max_discount: 7.5, due_type: "dia", due_day: 10, protest: "sim", note: "texto antigo", payer_id: "x", no_collection: true };
+  const value = toCredit(stored);
+  expect(value).toEqual(credit({ limit: "2.000,00", concept: "bom" }));
+  expect(creditTerms(value)).toEqual({ limit: 2000, concept: "bom" });
 });
 
 test("atraso bloqueia qualquer venda, respeitando a tolerância", () => {

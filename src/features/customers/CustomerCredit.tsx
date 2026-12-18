@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useDemoTables } from "../../demo/app/useDemoTables";
 import { cancelRelease, customerPosition, releaseNextSale, saleRelease } from "../../demo/services/customerCreditService";
-import { CREDIT_RISKS, currentConcept, DUE_TYPES, nextReview, PROTEST_OPTIONS, WEEKDAYS } from "../../domain/customers/credit";
-import { optionLabel } from "../../domain/customers/identification";
+import { currentConcept, nextReview } from "../../domain/customers/credit";
 import { LimitHistory } from "./LimitSuggestion";
 import { listCustomers, type CustomerSummary } from "../../services/customerService";
 import { formatCurrency } from "../../utils/formatters";
@@ -51,41 +50,29 @@ export function SaleReleaseBox({ customerId }: { customerId: string }) {
   </div>;
 }
 
-/** Bloco "Confidencial" da ficha do cliente. */
+/** Bloco "Crédito" da ficha do cliente. */
 export function CustomerCreditDetails({ customerId }: { customerId: string }) {
   const { credit } = customerPosition(useDemoTables(), customerId);
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
-  const linked = Boolean(credit.guarantor_id || credit.payer_id);
+  const linked = Boolean(credit.guarantor_id);
   useEffect(() => { if (linked) listCustomers(true).then(setCustomers).catch(() => undefined); }, [linked]);
   const nameOf = (id: string) => id && (customers.find((item) => item.id === id)?.legal_name ?? "Carregando…");
-  const percent = (value: string) => value && `${value}%`;
   const review = nextReview(credit.reviewed_on);
   const options = [
     credit.always_released && "Venda sempre liberada", credit.skip_overdue && "Não verificar parcelas em atraso", credit.cash_only && "Vender somente à vista",
-    credit.no_collection && "Não enviar cobrança", credit.no_anticipation_discount && "Não considerar desconto por antecipação",
   ].filter(Boolean).join(", ");
   return <section className="detail-section" aria-labelledby="detailCredit">
-    <h3 id="detailCredit">Confidencial</h3>
+    <h3 id="detailCredit">Crédito</h3>
     <CustomerPositionFacts customerId={customerId} />
     <Facts facts={[
       ["Limite de crédito", credit.limit && `R$ ${credit.limit}`],
       ["Renda anual no imposto de renda", credit.annual_income && `R$ ${credit.annual_income}`],
       ["Valor das terras", credit.land_value && `R$ ${credit.land_value}`],
       ["Valor do gado", credit.cattle_value && `R$ ${credit.cattle_value}`],
-      ["Classificação de risco", optionLabel(CREDIT_RISKS, credit.risk)],
       ["Recadastro", formatDate(credit.reviewed_on) && `${formatDate(credit.reviewed_on)} · reavaliar em ${formatDate(review)}`],
       ["Dias de tolerância", credit.block_days],
       ["Opções", options],
       ["Cliente avalista", nameOf(credit.guarantor_id)],
-      ["Cliente financeiro", nameOf(credit.payer_id)],
-      ["Filial", credit.branch],
-      ["Desconto máximo", percent(credit.max_discount)],
-      ["Desconto fixo", percent(credit.fixed_discount)],
-      ["Desconto no boleto", percent(credit.boleto_discount)],
-      ["Margem de lucro", percent(credit.profit_margin)],
-      ["Vencimento", credit.due_type === "normal" ? "" : credit.due_type === "dia" ? `Todo dia ${credit.due_day}` : optionLabel(WEEKDAYS, credit.due_weekday) ?? optionLabel(DUE_TYPES, credit.due_type)],
-      ["Protestar boleto", optionLabel(PROTEST_OPTIONS, credit.protest)],
-      ["Observação confidencial", credit.note],
     ]} />
     <LimitHistory customerId={customerId} />
   </section>;

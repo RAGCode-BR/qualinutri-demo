@@ -1,6 +1,7 @@
 import { regionLabel } from "../../domain/customers/region";
+import { PURCHASE_BAND_LABEL, purchaseBandOf, purchaseSummaries } from "../../domain/customers/purchaseBand";
 import type { DemoTables } from "../store/types";
-import { addDays, isoDate } from "../store/ids";
+import { addDays, isoDate, today as now } from "../store/ids";
 
 export type Fmt = "decimal" | "currency" | "number" | "percent" | "tons" | "kg" | "date" | "text" | "days";
 
@@ -14,6 +15,8 @@ export type ReportFilters = {
   city: string;
   /** Região de entrega do cadastro do cliente. */
   region: string;
+  /** Faixa de compra do cliente hoje (média das vendas confirmadas em 12 meses). */
+  band: string;
   status: string;
   vehicle: string;
 };
@@ -91,12 +94,13 @@ export const FILTER_LABEL: Record<FilterKey, string> = {
   group: "Linha de produto",
   city: "Cidade",
   region: "Região",
+  band: "Faixa de compra",
   status: "Situação",
   vehicle: "Veículo",
 };
 
 export function defaultFilters(today: Date): ReportFilters {
-  return { from: isoDate(addDays(today, -89)), to: isoDate(today), seller: "", customer: "", product: "", group: "", city: "", region: "", status: "", vehicle: "" };
+  return { from: isoDate(addDays(today, -89)), to: isoDate(today), seller: "", customer: "", product: "", group: "", city: "", region: "", band: "", status: "", vehicle: "" };
 }
 
 /* ---------- ajudantes ---------- */
@@ -192,6 +196,19 @@ export function customerCity(tables: DemoTables, customerId: string | null) {
   const customer = customerId ? tables.customers.find((item) => item.id === customerId) : undefined;
   const address = customer?.address && typeof customer.address === "object" && !Array.isArray(customer.address) ? customer.address as Record<string, string | null> : {};
   return address.city ?? "Sem cidade";
+}
+
+/** Faixa de compra de cada cliente, calculada uma vez por relatório. */
+export function customerBands(tables: DemoTables) {
+  const summaries = purchaseSummaries(tables.quotes, now());
+  return (customerId: string | null) => PURCHASE_BAND_LABEL[purchaseBandOf(summaries, customerId)];
+}
+
+/** Filtro de faixa de compra; aceita tudo quando o filtro está vazio. */
+export function bandMatcher(tables: DemoTables, filters: Pick<ReportFilters, "band">) {
+  if (!filters.band) return () => true;
+  const bandOf = customerBands(tables);
+  return (customerId: string | null) => bandOf(customerId) === filters.band;
 }
 
 /** Região de entrega do cadastro; "Sem região" quando não informada. */

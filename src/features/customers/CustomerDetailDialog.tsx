@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../app/AuthProvider";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
@@ -18,6 +18,9 @@ import { can } from "../../domain/access/permissions";
 import { cityLine, mapUrl, streetLine, toAddresses, type CustomerAddress } from "../../domain/customers/addresses";
 import { IeSituationLine } from "./IeSituation";
 import { suggestedInvoiceName } from "../../domain/customers/invoiceName";
+import { PURCHASE_BAND_LABEL, purchaseSummary } from "../../domain/customers/purchaseBand";
+import { useDemoTables } from "../../demo/app/useDemoTables";
+import { today } from "../../demo/store/ids";
 import { CUSTOMER_KINDS, IE_INDICATORS, optionLabel, PERSON_TYPES, readContacts } from "../../domain/customers/identification";
 import { activeReminder } from "../../domain/customers/observations";
 import { customerPendencies } from "../../domain/customers/pendencies";
@@ -37,6 +40,8 @@ type PropertyDraft = { id?: string; name: string; city: string; state: string };
 /** Ficha do cliente: propriedades, visitas e vendas. */
 export function CustomerDetailDialog({ customer, onClose }: { customer: Customer; onClose: () => void }) {
   const { profile } = useAuth();
+  const tables = useDemoTables();
+  const purchases = useMemo(() => purchaseSummary(tables.quotes, customer.id, today()), [tables, customer.id]);
   const [properties, setProperties] = useState<CustomerProperty[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [quotes, setQuotes] = useState<SavedQuoteSummary[]>([]);
@@ -128,6 +133,8 @@ export function CustomerDetailDialog({ customer, onClose }: { customer: Customer
     ["Home page", customer.website],
     ["Ramo de atividade/profissão", customer.activity],
     ["Região de entrega", customer.delivery_region],
+    ["Faixa de compra", purchases.count === 0 ? PURCHASE_BAND_LABEL.none
+      : `${PURCHASE_BAND_LABEL[purchases.band]} · média de ${formatCurrency(purchases.average)} em ${purchases.count} ${purchases.count === 1 ? "venda" : "vendas"} nos últimos 12 meses`],
     ["Renasem / Indea", customer.renasem],
     ["Data de cadastro", formatDate(customer.registered_on ?? null)],
     ["ID de integração", customer.integration_id],

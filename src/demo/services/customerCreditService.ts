@@ -35,7 +35,7 @@ async function saveInCloud(customerId: string, change: { terms?: ReturnType<type
   await refreshAfterSave();
 }
 
-/** Dados da aba "Confidencial", só para quem pode definir o crédito. */
+/** Dados da aba "Crédito", só para quem pode definir o crédito. */
 export function readCustomerCredit(customerId: string): CustomerCredit {
   requirePermission("customers.creditLimit", CustomerServiceError);
   return toCredit(rowOf(db.read(), customerId)?.terms);

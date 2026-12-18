@@ -46,7 +46,7 @@ const TABS = [
   { id: "observations", label: "Observações" },
   { id: "references", label: "Referências" },
   { id: "tax", label: "Tributação" },
-  { id: "credit", label: "Confidencial" },
+  { id: "credit", label: "Crédito" },
   { id: "salesLinks", label: "Tabelas" },
   { id: "images", label: "Imagens" },
 ] as const;
@@ -210,7 +210,7 @@ export function CustomerFormDialog({ customer, onClose, onSaved }: CustomerFormD
         const created = await createCustomer(payload);
         // O cadastro já existe: falhando só esta parte, tentar de novo criaria outro cliente.
         const creditSaved = !canCredit || await saveCustomerCredit(created.id, credit).then(() => true, () => false);
-        onSaved(`${form.legalName.trim()} foi cadastrado${created.code ? ` com o código ${created.code}` : ""}.${creditSaved ? "" : " A aba Confidencial não foi gravada: abra Editar e preencha de novo."}${await saveFiles(created.id)}`);
+        onSaved(`${form.legalName.trim()} foi cadastrado${created.code ? ` com o código ${created.code}` : ""}.${creditSaved ? "" : " A aba Crédito não foi gravada: abra Editar e preencha de novo."}${await saveFiles(created.id)}`);
       }
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Não foi possível salvar o cliente.");
@@ -324,7 +324,7 @@ export function CustomerFormDialog({ customer, onClose, onSaved }: CustomerFormD
             onChange={(change) => {
               setCredit((current) => ({ ...current, ...change }));
               // O tipo de vencimento decide se o dia é obrigatório; o limite, se o motivo é.
-              setProblems((current) => current.filter((problem) => !isCredit(problem) || !(problem.field in change || ("due_type" in change && problem.field.startsWith("due_")) || ("limit" in change && problem.field === "limit_reason"))));
+              setProblems((current) => current.filter((problem) => !isCredit(problem) || !(problem.field in change || ("limit" in change && problem.field === "limit_reason"))));
             }}
             errors={Object.fromEntries(problems.filter(isCredit).map((problem) => [problem.field, problem.message])) as Partial<Record<CreditField, string>>}
             customerId={customer?.id}

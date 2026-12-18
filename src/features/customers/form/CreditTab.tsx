@@ -1,10 +1,7 @@
 import { useEffect, useState } from "react";
 import { DateInput } from "../../../components/DateInput";
 import { Select, type SelectOption } from "../../../components/Select";
-import {
-  CREDIT_CONCEPTS, CREDIT_NOTE_MAX_LENGTH, CREDIT_RISKS, DUE_TYPES, limitChanged, nextReview, PROTEST_OPTIONS, WEEKDAYS,
-  type CreditField, type CustomerCredit,
-} from "../../../domain/customers/credit";
+import { CREDIT_CONCEPTS, limitChanged, nextReview, type CreditField, type CustomerCredit } from "../../../domain/customers/credit";
 import type { LimitSuggestion } from "../../../domain/customers/creditLimit";
 import { formatMoneyInput, parseMoney } from "../../../domain/money/brazilianMoney";
 import { listCustomers, type CustomerSummary } from "../../../services/customerService";
@@ -86,7 +83,6 @@ export function CreditTab({ value, onChange, errors, customerId, maxDate, saved,
           {(props) => <input {...props} autoComplete="off" inputMode="decimal" maxLength={16} placeholder="Ex.: 3.000,00" value={value.limit} onChange={(event) => setLimit(event.target.value)} />}
         </FormField>
         {select("concept", "Conceito", [NOT_INFORMED, ...CREDIT_CONCEPTS], { hint: "“Ruim” e “Bloqueado” travam a venda. Com parcela vencida, vira “Em atraso” sozinho até o pagamento." })}
-        {select("risk", "Classificação de risco", [NOT_INFORMED, ...CREDIT_RISKS])}
         <FormField id={creditFieldId("reviewed_on")} label="Data do recadastro" error={errors.reviewed_on} hint={review ? (review <= maxDate ? `Reavaliação vencida desde ${formatDate(review)}.` : `Reavaliar em ${formatDate(review)}.`) : "A reavaliação é a cada 90 dias."}>
           {(props) => <DateInput {...props} max={maxDate} value={value.reviewed_on} onChange={(reviewed_on) => onChange({ reviewed_on })} />}
         </FormField>
@@ -94,7 +90,6 @@ export function CreditTab({ value, onChange, errors, customerId, maxDate, saved,
           {(props) => <input {...props} autoComplete="off" maxLength={300} value={value.limit_reason} onChange={(event) => onChange({ limit_reason: event.target.value })} />}
         </FormField>}
         {select("guarantor_id", "Cliente avalista", customerOptions(value.guarantor_id), { className: "span-2" })}
-        {select("payer_id", "Cliente financeiro", customerOptions(value.payer_id), { className: "span-2", hint: "Quem paga as compras, quando não é o próprio cliente." })}
       </div>
       {customerId && <LimitHistory customerId={customerId} />}
     </section>
@@ -106,33 +101,9 @@ export function CreditTab({ value, onChange, errors, customerId, maxDate, saved,
         {flag("cash_only", "Vender somente à vista")}
         {flag("skip_overdue", "Não verificar parcelas em atraso")}
         {flag("always_released", "Venda liberada: passa sem nenhuma trava")}
-        {flag("no_collection", "Não enviar cobrança")}
         {text("block_days", "Dias de tolerância no atraso", { className: "span-2", inputMode: "numeric", maxLength: 3, disabled: value.skip_overdue, hint: "Em branco, bloqueia a partir do primeiro dia de atraso." })}
         {customerId && <div className="span-2"><SaleReleaseBox customerId={customerId} /></div>}
       </div>
-    </section>
-
-    <section aria-labelledby="creditTermsTitle" className="customer-block">
-      <h3 id="creditTermsTitle" className="customer-block-title">Descontos, vencimento e boleto</h3>
-      <div className="customer-grid">
-        {text("max_discount", "Desconto máximo (%)")}
-        {text("fixed_discount", "Desconto fixo (%)")}
-        {text("boleto_discount", "Desconto no boleto (%)")}
-        {text("profit_margin", "Margem de lucro (%)")}
-        {select("due_type", "Tipo de vencimento", DUE_TYPES, { className: "span-2" })}
-        {text("due_day", "Dia do vencimento", { inputMode: "numeric", maxLength: 2, disabled: value.due_type !== "dia" })}
-        {select("due_weekday", "Dia da semana", [NOT_INFORMED, ...WEEKDAYS], { disabled: value.due_type !== "semana" })}
-        {select("protest", "Protestar boleto?", [NOT_INFORMED, ...PROTEST_OPTIONS])}
-        {text("branch", "Filial", { inputMode: "numeric", maxLength: 6 })}
-        {flag("no_anticipation_discount", "Não considerar desconto por antecipação")}
-      </div>
-    </section>
-
-    <section aria-labelledby="creditNoteTitle" className="customer-block">
-      <h3 id="creditNoteTitle" className="customer-block-title">Observação II</h3>
-      <FormField id={creditFieldId("note")} label="Observação confidencial" hint="Só administradores veem este texto.">
-        {(props) => <textarea {...props} rows={3} maxLength={CREDIT_NOTE_MAX_LENGTH} value={value.note} onChange={(event) => onChange({ note: event.target.value })} />}
-      </FormField>
     </section>
   </>;
 }

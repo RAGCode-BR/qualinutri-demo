@@ -1,9 +1,8 @@
 import type { Json } from "../../types/database.types";
 import { formatMoneyInput, parseMoney } from "../money/brazilianMoney";
 import { isRealDate, optionLabel } from "./identification";
-import { parsePercent, YES_NO } from "./tax";
 
-/** Regras da aba "Confidencial": crédito do cliente e travas da venda, iguais na tela e nos serviços. */
+/** Regras da aba "Crédito": limite, conceito e travas da venda, iguais na tela e nos serviços. */
 
 export const CREDIT_CONCEPTS = [
   { value: "bom", label: "Bom" },
@@ -12,34 +11,23 @@ export const CREDIT_CONCEPTS = [
   { value: "avista", label: "Só à vista" },
   { value: "bloqueado", label: "Bloqueado" },
 ];
-export const CREDIT_RISKS = [{ value: "baixo", label: "Baixo" }, { value: "medio", label: "Médio" }, { value: "alto", label: "Alto" }];
-export const DUE_TYPES = [
-  { value: "normal", label: "Normal (condição de pagamento)" },
-  { value: "dia", label: "Dia fixo do mês" },
-  { value: "semana", label: "Dia fixo da semana" },
-];
-export const WEEKDAYS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"].map((label, index) => ({ value: String(index), label }));
-export const PROTEST_OPTIONS = YES_NO;
 
 /** A equipe reavalia o crédito a cada 90 dias. */
 export const REVIEW_DAYS = 90;
-export const CREDIT_NOTE_MAX_LENGTH = 4000;
 
 /** Campos como o formulário os guarda: texto vazio significa "não informado". */
 export const emptyCredit = {
-  limit: "", concept: "", risk: "", reviewed_on: "", block_days: "", branch: "", guarantor_id: "", payer_id: "",
-  max_discount: "", fixed_discount: "", boleto_discount: "", profit_margin: "", due_type: "normal", due_day: "", due_weekday: "", protest: "", note: "",
+  limit: "", concept: "", reviewed_on: "", block_days: "", guarantor_id: "",
   annual_income: "", land_value: "", cattle_value: "",
   /** Motivo da aprovação do limite: vai para o histórico, não fica no cadastro. */
   limit_reason: "",
-  skip_overdue: false, cash_only: false, no_collection: false, no_anticipation_discount: false, always_released: false,
+  skip_overdue: false, cash_only: false, always_released: false,
 };
 export type CustomerCredit = typeof emptyCredit;
 export type CreditField = keyof CustomerCredit;
 export type CreditProblem = { block: "credit"; field: CreditField; message: string };
 
 const MONEY: readonly string[] = ["limit", "annual_income", "land_value", "cattle_value"] satisfies CreditField[];
-const PERCENT = ["max_discount", "fixed_discount", "boleto_discount", "profit_margin"] as const;
 
 export function toCredit(value: Json | null | undefined): CustomerCredit {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -75,30 +63,22 @@ export function creditProblems(credit: CustomerCredit, previous: CustomerCredit 
   }
   if (check("reviewed_on") && (!isRealDate(credit.reviewed_on) || credit.reviewed_on > today)) add("reviewed_on", "Informe uma data válida, até hoje.");
   if (check("block_days") && !/^\d{1,3}$/.test(credit.block_days.trim())) add("block_days", "Use só o número de dias, até 999.");
-  if (check("max_discount") && !isShare(credit.max_discount)) add("max_discount", "Informe de 0 a 100. Exemplo: 7,5.");
-  if (credit.due_type === "dia" && !/^([1-9]|[12]\d|3[01])$/.test(credit.due_day.trim())) add("due_day", "Informe o dia, de 1 a 31.");
-  if (credit.due_type === "semana" && !credit.due_weekday) add("due_weekday", "Escolha o dia da semana.");
-  if (check("fixed_discount") && !isShare(credit.fixed_discount)) add("fixed_discount", "Informe de 0 a 100. Exemplo: 7,5.");
-  if (check("boleto_discount") && !isShare(credit.boleto_discount)) add("boleto_discount", "Informe de 0 a 100. Exemplo: 7,5.");
-  if (check("profit_margin") && parsePercent(credit.profit_margin) === null) add("profit_margin", "Percentual inválido. Exemplo: 35,50.");
   return problems;
 }
 
-function isShare(value: string) {
-  const percent = parsePercent(value);
-  return percent !== null && percent <= 100;
-}
-
-/** Coluna `terms` da tabela customer_credit: só o que foi preenchido. */
+/**
+ * Coluna `terms` da tabela customer_credit: só o que foi preenchido.
+ * Campos antigos que saíram do cadastro (risco, descontos, vencimento, observação) são descartados ao salvar.
+ */
 export function creditTerms(credit: CustomerCredit): { [key: string]: Json } {
-  const kept = { ...credit, due_day: credit.due_type === "dia" ? credit.due_day : "", due_weekday: credit.due_type === "semana" ? credit.due_weekday : "" };
-  return Object.fromEntries(Object.entries(kept).flatMap(([field, value]): [string, Json][] => {
+  return Object.fromEntries(Object.entries(credit).flatMap(([field, value]): [string, Json][] => {
+    if (!(field in emptyCredit)) return [];
     if (typeof value === "boolean") return value ? [[field, true]] : [];
     const text = value.trim();
-    if (!text || field === "limit_reason" || (field === "due_type" && text === "normal")) return [];
+    if (!text || field === "limit_reason") return [];
     if (MONEY.includes(field)) return [[field, parseMoney(text)]];
-    if (field === "block_days" || field === "due_day") return [[field, Number(text)]];
-    return [[field, (PERCENT as readonly string[]).includes(field) ? parsePercent(text) : text]];
+    if (field === "block_days") return [[field, Number(text)]];
+    return [[field, text]];
   }));
 }
 

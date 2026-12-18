@@ -3,7 +3,7 @@ import { isLate, isSettled, receivables } from "../kpis/finance";
 import { CHECKLIST_TABS } from "../checklist/tabs";
 import { costByTarget, tabSummary } from "../checklist/compliance";
 import {
-  customerCity, customerRegion, daysBetween, fd, groupBy, inPeriod, localDay, round2, series, sum, toLoad, toQuote, topWithOthers,
+  bandMatcher, customerCity, customerRegion, daysBetween, fd, groupBy, inPeriod, localDay, round2, series, sum, toLoad, toQuote, topWithOthers,
   type ReportDef, type Row,
 } from "./core";
 
@@ -14,11 +14,13 @@ const receivable: ReportDef = {
   area: "financeiro",
   title: "Contas a receber e atrasos",
   description: "Parcelas a receber por vencimento, idade dos atrasos (aging) e o que entra nas próximas semanas.",
-  filters: ["customer", "city", "region", "status"],
+  filters: ["customer", "city", "region", "band", "status"],
   run(tables, filters, today) {
     const todayKey = isoDate(today);
+    const inBand = bandMatcher(tables, filters);
     const all = receivables(tables, today).filter((item) => {
       const quote = tables.quotes.find((row) => row.id === item.quoteId);
+      if (!inBand(quote?.customer_id ?? null)) return false;
       if (filters.customer && quote?.customer_id !== filters.customer) return false;
       if (filters.city && customerCity(tables, quote?.customer_id ?? null) !== filters.city) return false;
       if (filters.region && customerRegion(tables, quote?.customer_id ?? null) !== filters.region) return false;
